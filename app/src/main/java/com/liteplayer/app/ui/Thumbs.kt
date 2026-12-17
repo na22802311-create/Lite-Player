@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /** Pemuat gambar kecil (album art & thumbnail video) dengan cache memori terbatas agar RAM tetap rendah. */
@@ -27,12 +29,15 @@ object Thumbs {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
 
+    // Batasi decoding paralel agar scroll daftar tetap mulus dan RAM stabil.
+    private val gate = Semaphore(3)
+
     private val albumArtBase: Uri = Uri.parse("content://media/external/audio/albumart")
 
     suspend fun audioArt(context: Context, trackUri: Uri, albumId: Long, px: Int): Bitmap? {
         val key = "a:$trackUri:$px"
         cache.get(key)?.let { return it }
-        val bmp = withContext(Dispatchers.IO) {
+        val bmp = gate.withPermit { withContext(Dispatchers.IO) {
             try {
                 if (Build.VERSION.SDK_INT >= 29) {
                     context.contentResolver.loadThumbnail(trackUri, Size(px, px), null)
@@ -43,7 +48,7 @@ object Thumbs {
             } catch (_: Exception) {
                 null
             }
-        }
+        } }
         if (bmp != null) cache.put(key, bmp)
         return bmp
     }
@@ -52,7 +57,7 @@ object Thumbs {
     suspend fun videoThumb(context: Context, videoUri: Uri, videoId: Long, px: Int): Bitmap? {
         val key = "v:$videoUri:$px"
         cache.get(key)?.let { return it }
-        val bmp = withContext(Dispatchers.IO) {
+        val bmp = gate.withPermit { withContext(Dispatchers.IO) {
             try {
                 if (Build.VERSION.SDK_INT >= 29) {
                     context.contentResolver.loadThumbnail(videoUri, Size(px, px), null)
@@ -64,7 +69,7 @@ object Thumbs {
             } catch (_: Exception) {
                 null
             }
-        }
+        } }
         if (bmp != null) cache.put(key, bmp)
         return bmp
     }

@@ -69,11 +69,7 @@ fun NowPlayingScreen(
     val controller by vm.controller.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
-    val timer by SleepTimer.state.collectAsStateWithLifecycle()
-    val position by rememberPlaybackPosition(controller, active = true)
 
-    var seeking by remember { mutableStateOf(false) }
-    var seekValue by remember { mutableStateOf(0f) }
     var showAddToPlaylist by remember { mutableStateOf(false) }
 
     val trackId: Long? = ui.mediaId
@@ -81,8 +77,6 @@ fun NowPlayingScreen(
         ?.removePrefix(MediaItems.PREFIX_AUDIO)
         ?.toLongOrNull()
     val isFavorite = trackId != null && trackId in favorites
-    val duration = position.second
-    val shownPosition = if (seeking) seekValue.toLong() else position.first
 
     Box(
         modifier = Modifier
@@ -184,31 +178,7 @@ fun NowPlayingScreen(
                 }
             }
 
-            Slider(
-                value = shownPosition.toFloat().coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
-                onValueChange = {
-                    seeking = true
-                    seekValue = it
-                },
-                onValueChangeFinished = {
-                    vm.seekTo(seekValue.toLong())
-                    seeking = false
-                },
-                valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    formatDuration(shownPosition),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    formatDuration(duration),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            SeekBar(vm = vm, controller = controller)
 
             Spacer(Modifier.height(12.dp))
             Row(
@@ -261,23 +231,7 @@ fun NowPlayingScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onOpenSleepTimer) {
-                        Icon(
-                            Icons.Rounded.Bedtime,
-                            contentDescription = "Sleep timer",
-                            tint = if (timer.phase != TimerPhase.Idle) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (timer.phase != TimerPhase.Idle) {
-                        Text(
-                            formatDuration(timer.remainingMs),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
+                TimerButton(onOpenSleepTimer)
                 IconButton(onClick = { showAddToPlaylist = true }, enabled = trackId != null) {
                     Icon(
                         Icons.Rounded.PlaylistAdd,
@@ -303,5 +257,64 @@ fun NowPlayingScreen(
             },
             onDismiss = { showAddToPlaylist = false },
         )
+    }
+}
+
+/** Bilah posisi: hanya komposabel ini yang di-recompose tiap 500 ms, bukan seluruh layar. */
+@Composable
+private fun SeekBar(vm: MainViewModel, controller: androidx.media3.session.MediaController?) {
+    val position by rememberPlaybackPosition(controller, active = true)
+    var seeking by remember { mutableStateOf(false) }
+    var seekValue by remember { mutableStateOf(0f) }
+    val duration = position.second
+    val shown = if (seeking) seekValue.toLong() else position.first
+    val max = duration.coerceAtLeast(1L).toFloat()
+
+    Slider(
+        value = shown.toFloat().coerceIn(0f, max),
+        onValueChange = {
+            seeking = true
+            seekValue = it
+        },
+        onValueChangeFinished = {
+            vm.seekTo(seekValue.toLong())
+            seeking = false
+        },
+        valueRange = 0f..max,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(
+            formatDuration(shown),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            formatDuration(duration),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun TimerButton(onOpen: () -> Unit) {
+    val timer by SleepTimer.state.collectAsStateWithLifecycle()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onOpen) {
+            Icon(
+                Icons.Rounded.Bedtime,
+                contentDescription = "Sleep timer",
+                tint = if (timer.phase != TimerPhase.Idle) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (timer.phase != TimerPhase.Idle) {
+            Text(
+                formatDuration(timer.remainingMs),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }

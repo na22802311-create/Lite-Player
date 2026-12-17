@@ -45,10 +45,13 @@ fun HomeScreen(
         val videos by vm.videos.collectAsStateWithLifecycle()
         val positions by vm.videoPositions.collectAsStateWithLifecycle()
         val ui by vm.player.collectAsStateWithLifecycle()
-        val timer by SleepTimer.state.collectAsStateWithLifecycle()
 
-        val resumeVideos = videos.filter { (positions[it.id] ?: 0L) > 0L }.take(5)
-        val recentTracks = tracks.sortedByDescending { it.dateAdded }.take(5)
+        val resumeVideos = androidx.compose.runtime.remember(videos, positions) {
+            videos.filter { (positions[it.id] ?: 0L) > 0L }.take(5)
+        }
+        val recentTracks = androidx.compose.runtime.remember(tracks) {
+            tracks.sortedByDescending { it.dateAdded }.take(5)
+        }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -94,15 +97,7 @@ fun HomeScreen(
                                 .padding(start = 16.dp),
                         ) {
                             Text("Sleep Timer", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                when (timer.phase) {
-                                    TimerPhase.Idle -> "Hentikan pemutaran otomatis"
-                                    TimerPhase.Running -> "Berhenti dalam ${formatDuration(timer.remainingMs)}"
-                                    TimerPhase.Paused -> "Dijeda · sisa ${formatDuration(timer.remainingMs)}"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            TimerSubtitle()
                         }
                     }
                 }
@@ -171,4 +166,18 @@ private fun StatCard(icon: ImageVector, value: String, label: String, modifier: 
             }
         }
     }
+}
+
+@Composable
+private fun TimerSubtitle() {
+    val timer by SleepTimer.state.collectAsStateWithLifecycle()
+    Text(
+        when (timer.phase) {
+            TimerPhase.Idle -> "Hentikan pemutaran otomatis"
+            TimerPhase.Running -> "Berhenti dalam ${formatDuration(timer.remainingMs)}"
+            TimerPhase.Paused -> "Dijeda · sisa ${formatDuration(timer.remainingMs)}"
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }

@@ -111,8 +111,7 @@ Workflow juga bisa dijalankan manual: Actions → Android Build → **Run workfl
    | `KEY_ALIAS` | `liteplayer` (alias yang Anda pilih) |
    | `KEY_PASSWORD` | password key |
 
-3. Actions → Android Build → **Run workflow** → centang **build_release**.
-   Unduh artifact **LitePlayer-release-apk**.
+3. Setiap push ke `main` membangun **LitePlayer-release-apk** memakai keystore dari secrets tersebut.
 
 Build lokal bertanda tangan: buat `keystore.properties` di root (sudah di `.gitignore`) berisi
 `storeFile`, `storePassword`, `keyAlias`, `keyPassword`.

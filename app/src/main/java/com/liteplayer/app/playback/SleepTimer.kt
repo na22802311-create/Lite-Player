@@ -87,9 +87,12 @@ object SleepTimer {
                     finish()
                     break
                 }
-                _state.update { it.copy(remainingMs = left) }
+                // Emit ke UI paling banyak sekali per detik agar layar tidak sering di-recompose.
+                val shown = (left + 999L) / 1000L * 1000L
+                if (_state.value.remainingMs != shown) _state.update { it.copy(remainingMs = shown) }
                 applyFade(left)
-                delay(minOf(250L, left))
+                val fading = fadeMs > 0L && left < fadeMs
+                delay(minOf(if (fading) 100L else 500L, left))
             }
         }
     }

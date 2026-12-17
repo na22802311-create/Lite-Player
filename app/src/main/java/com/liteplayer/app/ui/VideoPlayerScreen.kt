@@ -112,11 +112,8 @@ fun VideoPlayerScreen(vm: MainViewModel) {
     var speedMenu by remember { mutableStateOf(false) }
     var subtitleMenu by remember { mutableStateOf(false) }
     var seeking by remember { mutableStateOf(false) }
-    var seekValue by remember { mutableFloatStateOf(0f) }
     var hint by remember { mutableStateOf<String?>(null) }
     var hintTick by remember { mutableIntStateOf(0) }
-
-    val position by rememberPlaybackPosition(controller, active = controlsVisible)
 
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     var brightness by remember {
@@ -196,9 +193,6 @@ fun VideoPlayerScreen(vm: MainViewModel) {
     }
 
     BackHandler { vm.closeVideo() }
-
-    val duration = position.second
-    val shownPosition = if (seeking) seekValue.toLong() else position.first
 
     Box(
         modifier = Modifier
@@ -431,35 +425,48 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                         .safeDrawingPadding()
                         .padding(horizontal = 16.dp),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            formatDuration(shownPosition),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                        Slider(
-                            value = shownPosition.toFloat().coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
-                            onValueChange = {
-                                seeking = true
-                                seekValue = it
-                            },
-                            onValueChangeFinished = {
-                                vm.seekTo(seekValue.toLong())
-                                seeking = false
-                            },
-                            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 8.dp),
-                        )
-                        Text(
-                            formatDuration(duration),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
+                    VideoSeekBar(vm = vm, controller = controller, onSeeking = { seeking = it })
                 }
             }
         }
+    }
+}
+
+/** Bilah posisi video; hanya komposabel ini yang di-recompose tiap 500 ms. */
+@Composable
+private fun VideoSeekBar(
+    vm: MainViewModel,
+    controller: androidx.media3.session.MediaController?,
+    onSeeking: (Boolean) -> Unit,
+) {
+    val position by rememberPlaybackPosition(controller, active = true)
+    var seeking by remember { mutableStateOf(false) }
+    var seekValue by remember { mutableFloatStateOf(0f) }
+    val duration = position.second
+    val shown = if (seeking) seekValue.toLong() else position.first
+    val max = duration.coerceAtLeast(1L).toFloat()
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(formatDuration(shown), color = Color.White, style = MaterialTheme.typography.labelMedium)
+        Slider(
+            value = shown.toFloat().coerceIn(0f, max),
+            onValueChange = {
+                if (!seeking) {
+                    seeking = true
+                    onSeeking(true)
+                }
+                seekValue = it
+            },
+            onValueChangeFinished = {
+                vm.seekTo(seekValue.toLong())
+                seeking = false
+                onSeeking(false)
+            },
+            valueRange = 0f..max,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 8.dp),
+        )
+        Text(formatDuration(duration), color = Color.White, style = MaterialTheme.typography.labelMedium)
     }
 }
