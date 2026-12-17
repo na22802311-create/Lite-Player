@@ -22,6 +22,8 @@ data class VideoItem(
     val height: Int,
     val sizeBytes: Long,
     val dateAdded: Long,
+    /** ID folder (bucket) MediaStore; video sefolder membentuk satu antrean putar. */
+    val bucketId: Long = 0L,
 )
 
 data class Playlist(

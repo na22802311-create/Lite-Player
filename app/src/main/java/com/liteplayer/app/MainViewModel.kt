@@ -178,14 +178,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val id = -((uri.toString().hashCode().toLong() and 0x7fffffffL) + 1L)
         val isVideo = mime?.startsWith("video/") == true || mime?.contains("matroska") == true
         if (isVideo) {
-            val video = VideoItem(id, uri, name, 0L, 0, 0, 0L, 0L)
-            externalVideo = video
-            playVideo(video)
+            viewModelScope.launch {
+                // Cari file ini di pustaka agar video lain di folder yang sama menjadi antrean (Next / auto-next).
+                val size = externalSizeOf(uri)
+                val library = _videos.value.ifEmpty {
+                    repository.loadVideos()
+                        .sortedWith { a, b -> naturalCompare(a.title, b.title) }
+                        .also { _videos.value = it }
+                }
+                val matches = library.filter { it.title.equals(name, ignoreCase = true) }
+                val match = matches.firstOrNull { size > 0L && it.sizeBytes == size } ?: matches.singleOrNull()
+                if (match != null) {
+                    playVideo(match)
+                } else {
+                    val video = VideoItem(id, uri, name, 0L, 0, 0, 0L, 0L)
+                    externalVideo = video
+                    playVideo(video)
+                }
+            }
         } else {
             val track = Track(id, uri, name, "", "", 0L, 0L, 0L)
             playTracks(listOf(track), 0)
             _requestNowPlaying.value = true
         }
+    }
+
+    private fun externalSizeOf(uri: Uri): Long = try {
+        getApplication<Application>().contentResolver
+            .query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else 0L
+            } ?: 0L
+    } catch (_: Exception) {
+        0L
     }
 
     private fun displayNameOf(uri: Uri): String {
@@ -269,7 +293,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
             .build()
         // Antrean berisi semua video agar tombol Next/Previous berfungsi; file eksternal diputar sendiri.
-        val queue = _videos.value
+        val queue = _videos.value.filter { it.bucketId == video.bucketId }
         val index = if (video.id >= 0L) queue.indexOfFirst { it.id == video.id } else -1
         if (index >= 0) {
             c.setMediaItems(queue.map { MediaItems.fromVideo(it) }, index, start)

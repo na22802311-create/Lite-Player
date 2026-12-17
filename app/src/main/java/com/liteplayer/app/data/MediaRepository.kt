@@ -75,6 +75,7 @@ class MediaRepository(private val context: Context) {
             MediaStore.Video.Media.HEIGHT,
             MediaStore.Video.Media.SIZE,
             MediaStore.Video.Media.DATE_ADDED,
+            MediaStore.Video.Media.BUCKET_ID,
         )
         val order = "${MediaStore.Video.Media.DATE_ADDED} DESC"
 
@@ -88,6 +89,7 @@ class MediaRepository(private val context: Context) {
                 val hCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.HEIGHT)
                 val sizeCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
                 val dateCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
+                val bucketCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_ID)
                 while (c.moveToNext()) {
                     val id = c.getLong(idCol)
                     result += VideoItem(
@@ -99,6 +101,7 @@ class MediaRepository(private val context: Context) {
                         height = c.getInt(hCol),
                         sizeBytes = c.getLong(sizeCol),
                         dateAdded = c.getLong(dateCol),
+                        bucketId = c.getLong(bucketCol),
                     )
                 }
             }
