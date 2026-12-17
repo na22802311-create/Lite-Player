@@ -1,0 +1,31 @@
+package com.liteplayer.app.data
+
+import android.net.Uri
+
+data class Track(
+    val id: Long,
+    val uri: Uri,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val albumId: Long,
+    val durationMs: Long,
+    val dateAdded: Long,
+)
+
+data class VideoItem(
+    val id: Long,
+    val uri: Uri,
+    val title: String,
+    val durationMs: Long,
+    val width: Int,
+    val height: Int,
+    val sizeBytes: Long,
+    val dateAdded: Long,
+)
+
+data class Playlist(
+    val id: String,
+    val name: String,
+    val trackIds: List<Long>,
+)

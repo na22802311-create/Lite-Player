@@ -1,0 +1,337 @@
+package com.liteplayer.app
+
+import android.app.Application
+import android.content.ComponentName
+import android.net.Uri
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.C
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.liteplayer.app.data.Playlist
+import com.liteplayer.app.data.ThemeMode
+import com.liteplayer.app.data.Track
+import com.liteplayer.app.data.VideoItem
+import com.liteplayer.app.playback.MediaItems
+import com.liteplayer.app.playback.PlaybackService
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** Ringkasan status pemutar yang dibaca UI. */
+data class PlayerUi(
+    val hasItem: Boolean = false,
+    val isPlaying: Boolean = false,
+    val mediaId: String? = null,
+    val title: String = "",
+    val artist: String = "",
+    val albumId: Long = 0L,
+    val trackUri: Uri? = null,
+    val isVideo: Boolean = false,
+    val shuffle: Boolean = false,
+    val repeatMode: Int = Player.REPEAT_MODE_OFF,
+    val speed: Float = 1f,
+    val hasNext: Boolean = false,
+    val hasPrevious: Boolean = false,
+    val hasSubtitles: Boolean = false,
+    val subtitlesEnabled: Boolean = true,
+)
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val lite = app as LiteApp
+    private val settings = lite.settings
+    private val repository = lite.mediaRepository
+
+    // ---------- Library ----------
+    private val _tracks = MutableStateFlow<List<Track>>(emptyList())
+    val tracks: StateFlow<List<Track>> = _tracks.asStateFlow()
+
+    private val _videos = MutableStateFlow<List<VideoItem>>(emptyList())
+    val videos: StateFlow<List<VideoItem>> = _videos.asStateFlow()
+
+    private val _loading = MutableStateFlow(false)
+    val loading: StateFlow<Boolean> = _loading.asStateFlow()
+
+    // ---------- Settings & data pengguna ----------
+    val themeMode: StateFlow<String> =
+        settings.themeMode.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.SYSTEM)
+    val fadeSeconds: StateFlow<Long> =
+        settings.fadeSeconds.stateIn(viewModelScope, SharingStarted.Eagerly, 10L)
+    val rememberVideo: StateFlow<Boolean> =
+        settings.rememberVideoPosition.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val favorites: StateFlow<Set<Long>> =
+        settings.favorites.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    val playlists: StateFlow<List<Playlist>> =
+        settings.playlists.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val videoPositions: StateFlow<Map<Long, Long>> =
+        settings.videoPositions.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    val eqEnabled: StateFlow<Boolean> =
+        settings.eqEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    // ---------- Player ----------
+    private val _player = MutableStateFlow(PlayerUi())
+    val player: StateFlow<PlayerUi> = _player.asStateFlow()
+
+    private val _controller = MutableStateFlow<MediaController?>(null)
+    val controller: StateFlow<MediaController?> = _controller.asStateFlow()
+
+    private val _videoScreenOpen = MutableStateFlow(false)
+    val videoScreenOpen: StateFlow<Boolean> = _videoScreenOpen.asStateFlow()
+
+    private val playerListener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = refreshPlayerState()
+    }
+
+    init {
+        connectController()
+        refreshLibrary()
+    }
+
+    private fun connectController() {
+        val context = getApplication<Application>()
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        future.addListener({
+            try {
+                val c = future.get()
+                c.addListener(playerListener)
+                _controller.value = c
+                refreshPlayerState()
+            } catch (_: Exception) {
+                // Koneksi ke service gagal; UI tetap berjalan tanpa kontrol.
+            }
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+    private fun refreshPlayerState() {
+        val c = _controller.value ?: return
+        val item = c.currentMediaItem
+        val md = item?.mediaMetadata
+        val tracks = c.currentTracks
+        _player.value = PlayerUi(
+            hasItem = item != null,
+            isPlaying = c.isPlaying,
+            mediaId = item?.mediaId,
+            title = md?.title?.toString().orEmpty(),
+            artist = md?.artist?.toString().orEmpty(),
+            albumId = md?.extras?.getLong(MediaItems.KEY_ALBUM_ID, 0L) ?: 0L,
+            trackUri = item?.requestMetadata?.mediaUri,
+            isVideo = MediaItems.isVideo(item),
+            shuffle = c.shuffleModeEnabled,
+            repeatMode = c.repeatMode,
+            speed = c.playbackParameters.speed,
+            hasNext = c.hasNextMediaItem(),
+            hasPrevious = c.hasPreviousMediaItem(),
+            hasSubtitles = tracks.containsType(C.TRACK_TYPE_TEXT),
+            subtitlesEnabled = !c.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT),
+        )
+    }
+
+    // ---------- Library ----------
+    fun refreshLibrary() {
+        viewModelScope.launch {
+            _loading.value = true
+            _tracks.value = repository.loadTracks()
+            _videos.value = repository.loadVideos()
+            _loading.value = false
+        }
+    }
+
+    // ---------- Musik ----------
+    fun playTracks(list: List<Track>, startIndex: Int) {
+        val c = _controller.value ?: return
+        if (list.isEmpty()) return
+        c.setPlaybackSpeed(1f)
+        c.setMediaItems(list.map { MediaItems.fromTrack(it) }, startIndex.coerceIn(0, list.lastIndex), 0L)
+        c.prepare()
+        c.play()
+    }
+
+    fun playTrackShuffled(list: List<Track>) {
+        val c = _controller.value ?: return
+        if (list.isEmpty()) return
+        c.shuffleModeEnabled = true
+        playTracks(list, list.indices.random())
+    }
+
+    fun togglePlayPause() {
+        val c = _controller.value ?: return
+        if (c.isPlaying) c.pause() else c.play()
+    }
+
+    fun next() {
+        _controller.value?.seekToNextMediaItem()
+    }
+
+    fun previous() {
+        val c = _controller.value ?: return
+        // Perilaku umum: jika sudah lewat 3 detik, kembali ke awal lagu.
+        if (c.currentPosition > 3_000L || !c.hasPreviousMediaItem()) c.seekTo(0L) else c.seekToPreviousMediaItem()
+    }
+
+    fun seekTo(positionMs: Long) {
+        _controller.value?.seekTo(positionMs)
+    }
+
+    fun seekBy(deltaMs: Long) {
+        val c = _controller.value ?: return
+        val target = (c.currentPosition + deltaMs).coerceAtLeast(0L)
+        val duration = c.duration
+        c.seekTo(if (duration != C.TIME_UNSET) target.coerceAtMost(duration) else target)
+    }
+
+    fun toggleShuffle() {
+        val c = _controller.value ?: return
+        c.shuffleModeEnabled = !c.shuffleModeEnabled
+    }
+
+    fun cycleRepeat() {
+        val c = _controller.value ?: return
+        c.repeatMode = when (c.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+    }
+
+    // ---------- Video ----------
+    fun playVideo(video: VideoItem) {
+        val c = _controller.value ?: return
+        val saved = videoPositions.value[video.id] ?: 0L
+        val start = if (rememberVideo.value && saved > 2_000L && saved < video.durationMs - 3_000L) saved else 0L
+        c.shuffleModeEnabled = false
+        c.repeatMode = Player.REPEAT_MODE_OFF
+        c.setPlaybackParameters(PlaybackParameters(1f))
+        c.trackSelectionParameters = c.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .build()
+        c.setMediaItem(MediaItems.fromVideo(video), start)
+        c.prepare()
+        c.play()
+        _videoScreenOpen.value = true
+    }
+
+    fun closeVideo() {
+        val c = _controller.value
+        persistVideoPosition()
+        c?.pause()
+        c?.stop()
+        c?.clearMediaItems()
+        _videoScreenOpen.value = false
+    }
+
+    /** Menyimpan posisi video yang sedang diputar; posisi dihapus jika video sudah hampir selesai. */
+    fun persistVideoPosition() {
+        val c = _controller.value ?: return
+        val item = c.currentMediaItem ?: return
+        val id = MediaItems.videoId(item) ?: return
+        val position = c.currentPosition
+        val duration = c.duration
+        viewModelScope.launch {
+            if (!rememberVideo.value) return@launch
+            if (duration != C.TIME_UNSET && position >= duration - 3_000L) {
+                settings.clearVideoPosition(id)
+            } else if (position > 2_000L) {
+                settings.saveVideoPosition(id, position)
+            }
+        }
+    }
+
+    fun setSpeed(speed: Float) {
+        _controller.value?.setPlaybackSpeed(speed)
+    }
+
+    fun setSubtitlesEnabled(enabled: Boolean) {
+        val c = _controller.value ?: return
+        c.trackSelectionParameters = c.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !enabled)
+            .build()
+    }
+
+    /** Memuat file subtitle eksternal (.srt / .vtt / .ass) ke video yang sedang diputar. */
+    fun loadSubtitle(uri: Uri, displayName: String) {
+        val c = _controller.value ?: return
+        val videoId = MediaItems.videoId(c.currentMediaItem) ?: return
+        val video = _videos.value.firstOrNull { it.id == videoId } ?: return
+        val mime = when (displayName.substringAfterLast('.', "").lowercase()) {
+            "vtt" -> MimeTypes.TEXT_VTT
+            "ass", "ssa" -> MimeTypes.TEXT_SSA
+            "ttml", "xml", "dfxp" -> MimeTypes.APPLICATION_TTML
+            else -> MimeTypes.APPLICATION_SUBRIP
+        }
+        val position = c.currentPosition
+        val wasPlaying = c.playWhenReady
+        c.trackSelectionParameters = c.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .build()
+        c.setMediaItem(MediaItems.fromVideo(video, uri, mime), position)
+        c.prepare()
+        c.playWhenReady = wasPlaying
+    }
+
+    // ---------- Favorit & Playlist ----------
+    fun toggleFavorite(trackId: Long) {
+        viewModelScope.launch { settings.toggleFavorite(trackId) }
+    }
+
+    fun createPlaylist(name: String, firstTrackId: Long? = null) {
+        viewModelScope.launch { settings.createPlaylist(name, firstTrackId) }
+    }
+
+    fun renamePlaylist(id: String, name: String) {
+        viewModelScope.launch { settings.renamePlaylist(id, name) }
+    }
+
+    fun deletePlaylist(id: String) {
+        viewModelScope.launch { settings.deletePlaylist(id) }
+    }
+
+    fun addToPlaylist(playlistId: String, trackId: Long) {
+        viewModelScope.launch { settings.addToPlaylist(playlistId, trackId) }
+    }
+
+    fun removeFromPlaylist(playlistId: String, trackId: Long) {
+        viewModelScope.launch { settings.removeFromPlaylist(playlistId, trackId) }
+    }
+
+    // ---------- Pengaturan ----------
+    fun setThemeMode(mode: String) {
+        viewModelScope.launch { settings.setThemeMode(mode) }
+    }
+
+    fun setFadeSeconds(seconds: Long) {
+        viewModelScope.launch { settings.setFadeSeconds(seconds) }
+    }
+
+    fun setRememberVideo(value: Boolean) {
+        viewModelScope.launch { settings.setRememberVideoPosition(value) }
+    }
+
+    fun clearVideoHistory() {
+        viewModelScope.launch { settings.clearAllVideoPositions() }
+    }
+
+    fun persistEqualizer(enabled: Boolean, levels: List<Int>) {
+        viewModelScope.launch {
+            settings.setEqEnabled(enabled)
+            settings.setEqLevels(levels)
+        }
+    }
+
+    override fun onCleared() {
+        _controller.value?.run {
+            removeListener(playerListener)
+            release()
+        }
+        _controller.value = null
+        super.onCleared()
+    }
+}

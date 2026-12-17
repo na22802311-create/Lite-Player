@@ -1,0 +1,173 @@
+package com.liteplayer.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liteplayer.app.ui.EqualizerSheet
+import com.liteplayer.app.ui.HomeScreen
+import com.liteplayer.app.ui.MiniPlayer
+import com.liteplayer.app.ui.MusicScreen
+import com.liteplayer.app.ui.NowPlayingScreen
+import com.liteplayer.app.ui.SettingsScreen
+import com.liteplayer.app.ui.SleepTimerSheet
+import com.liteplayer.app.ui.VideoPlayerScreen
+import com.liteplayer.app.ui.VideoScreen
+import com.liteplayer.app.ui.isDarkFor
+import com.liteplayer.app.ui.theme.LitePlayerTheme
+
+class MainActivity : ComponentActivity() {
+
+    private val vm: MainViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+            val dark = isDarkFor(themeMode)
+            LaunchedEffect(dark) {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+            LitePlayerTheme(themeMode) {
+                AppRoot(vm)
+            }
+        }
+    }
+}
+
+private enum class Dest(val label: String, val icon: ImageVector) {
+    Home("Home", Icons.Rounded.Home),
+    Music("Music", Icons.Rounded.MusicNote),
+    Video("Video", Icons.Rounded.VideoLibrary),
+    Settings("Settings", Icons.Rounded.Settings),
+}
+
+@Composable
+private fun AppRoot(vm: MainViewModel) {
+    var destIndex by rememberSaveable { mutableIntStateOf(0) }
+    var showNowPlaying by rememberSaveable { mutableStateOf(false) }
+    var showTimer by remember { mutableStateOf(false) }
+    var showEq by remember { mutableStateOf(false) }
+
+    val ui by vm.player.collectAsStateWithLifecycle()
+    val videoOpen by vm.videoScreenOpen.collectAsStateWithLifecycle()
+    val fade by vm.fadeSeconds.collectAsStateWithLifecycle()
+
+    // Izin notifikasi (Android 13+) agar kontrol pemutaran muncul di notifikasi.
+    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    BackHandler(enabled = showNowPlaying && !videoOpen) { showNowPlaying = false }
+    BackHandler(enabled = !showNowPlaying && !videoOpen && destIndex != 0) { destIndex = 0 }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Layar video penuh menggantikan seluruh UI.
+        if (videoOpen) {
+            VideoPlayerScreen(vm)
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .statusBarsPadding(),
+                ) {
+                    when (Dest.entries[destIndex]) {
+                        Dest.Home -> HomeScreen(
+                            vm = vm,
+                            onOpenMusic = { destIndex = Dest.Music.ordinal },
+                            onOpenVideo = { destIndex = Dest.Video.ordinal },
+                            onOpenSleepTimer = { showTimer = true },
+                        )
+                        Dest.Music -> MusicScreen(vm)
+                        Dest.Video -> VideoScreen(vm)
+                        Dest.Settings -> SettingsScreen(
+                            vm = vm,
+                            onOpenSleepTimer = { showTimer = true },
+                            onOpenEqualizer = { showEq = true },
+                        )
+                    }
+                }
+                if (ui.hasItem && !ui.isVideo) {
+                    MiniPlayer(ui = ui, vm = vm, onOpen = { showNowPlaying = true })
+                }
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    Dest.entries.forEachIndexed { index, dest ->
+                        NavigationBarItem(
+                            selected = destIndex == index,
+                            onClick = { destIndex = index },
+                            icon = { Icon(dest.icon, contentDescription = dest.label) },
+                            label = { Text(dest.label) },
+                        )
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = showNowPlaying && ui.hasItem,
+                enter = slideInVertically { it },
+                exit = slideOutVertically { it },
+            ) {
+                NowPlayingScreen(
+                    vm = vm,
+                    onClose = { showNowPlaying = false },
+                    onOpenSleepTimer = { showTimer = true },
+                    onOpenEqualizer = { showEq = true },
+                )
+            }
+        }
+
+        if (showTimer) SleepTimerSheet(fadeSeconds = fade, onDismiss = { showTimer = false })
+        if (showEq) {
+            EqualizerSheet(
+                onPersist = { enabled, levels -> vm.persistEqualizer(enabled, levels) },
+                onDismiss = { showEq = false },
+            )
+        }
+    }
+}
