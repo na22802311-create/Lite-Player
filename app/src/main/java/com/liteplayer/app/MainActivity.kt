@@ -47,7 +47,7 @@ import com.liteplayer.app.ui.SettingsScreen
 import com.liteplayer.app.ui.SleepTimerSheet
 import com.liteplayer.app.ui.VideoPlayerScreen
 import com.liteplayer.app.ui.VideoScreen
-import com.liteplayer.app.ui.isDarkFor
+import com.liteplayer.app.ui.theme.isDarkFor
 import com.liteplayer.app.ui.theme.LitePlayerTheme
 
 class MainActivity : ComponentActivity() {
