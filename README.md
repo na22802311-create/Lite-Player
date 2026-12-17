@@ -21,6 +21,11 @@ service) sehingga tetap berjalan saat aplikasi di background selama pemutaran ak
 **Tampilan** — Light/Dark/Sistem, warna netral dengan aksen biru lembut, navigasi bawah
 Home · Music · Video · Settings.
 
+**Pemutar default** — Lite Player terdaftar untuk membuka file audio dan video dari aplikasi lain
+(file manager, browser, WhatsApp, dll). Ketuk sebuah file, pilih **Lite Player**, lalu **Selalu** untuk
+menjadikannya default. Jika ingin mengganti default: Pengaturan Android → Aplikasi → Aplikasi default →
+atau Info aplikasi pemutar lama → *Hapus default*.
+
 ## Kompatibilitas
 
 - minSdk 26 (Android 8.0), targetSdk / compileSdk 35.

@@ -3,6 +3,7 @@ package com.liteplayer.app
 import android.app.Application
 import android.content.ComponentName
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -83,6 +84,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _controller = MutableStateFlow<MediaController?>(null)
     val controller: StateFlow<MediaController?> = _controller.asStateFlow()
 
+    private var externalVideo: VideoItem? = null
+    private var pendingExternal: Pair<Uri, String?>? = null
+
+    /** Menjadi true saat musik dibuka dari aplikasi lain, agar layar Sedang Diputar tampil. */
+    private val _requestNowPlaying = MutableStateFlow(false)
+    val requestNowPlaying: StateFlow<Boolean> = _requestNowPlaying.asStateFlow()
+    fun consumeNowPlayingRequest() {
+        _requestNowPlaying.value = false
+    }
+
     private val _videoScreenOpen = MutableStateFlow(false)
     val videoScreenOpen: StateFlow<Boolean> = _videoScreenOpen.asStateFlow()
 
@@ -105,6 +116,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 c.addListener(playerListener)
                 _controller.value = c
                 refreshPlayerState()
+                pendingExternal?.let {
+                    pendingExternal = null
+                    openExternal(it.first, it.second)
+                }
             } catch (_: Exception) {
                 // Koneksi ke service gagal; UI tetap berjalan tanpa kontrol.
             }
@@ -143,6 +158,45 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _videos.value = repository.loadVideos()
             _loading.value = false
         }
+    }
+
+    // ---------- Dibuka dari aplikasi lain (pemutar default) ----------
+    fun openExternal(uri: Uri, mimeHint: String?) {
+        if (_controller.value == null) {
+            pendingExternal = uri to mimeHint
+            return
+        }
+        val context = getApplication<Application>()
+        val mime = (try {
+            context.contentResolver.getType(uri)
+        } catch (_: Exception) {
+            null
+        }) ?: mimeHint
+        val name = displayNameOf(uri)
+        // ID negatif supaya tidak bentrok dengan ID MediaStore.
+        val id = -((uri.toString().hashCode().toLong() and 0x7fffffffL) + 1L)
+        val isVideo = mime?.startsWith("video/") == true || mime?.contains("matroska") == true
+        if (isVideo) {
+            val video = VideoItem(id, uri, name, 0L, 0, 0, 0L, 0L)
+            externalVideo = video
+            playVideo(video)
+        } else {
+            val track = Track(id, uri, name, "", "", 0L, 0L, 0L)
+            playTracks(listOf(track), 0)
+            _requestNowPlaying.value = true
+        }
+    }
+
+    private fun displayNameOf(uri: Uri): String {
+        val raw = try {
+            getApplication<Application>().contentResolver
+                .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+        } catch (_: Exception) {
+            null
+        } ?: uri.lastPathSegment.orEmpty()
+        return raw.substringAfterLast('/').substringBeforeLast('.').ifBlank { "Media" }
     }
 
     // ---------- Musik ----------
@@ -206,7 +260,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun playVideo(video: VideoItem) {
         val c = _controller.value ?: return
         val saved = videoPositions.value[video.id] ?: 0L
-        val start = if (rememberVideo.value && saved > 2_000L && saved < video.durationMs - 3_000L) saved else 0L
+        val start = if (rememberVideo.value && saved > 2_000L && (video.durationMs <= 0L || saved < video.durationMs - 3_000L)) saved else 0L
         c.shuffleModeEnabled = false
         c.repeatMode = Player.REPEAT_MODE_OFF
         c.setPlaybackParameters(PlaybackParameters(1f))
@@ -260,7 +314,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun loadSubtitle(uri: Uri, displayName: String) {
         val c = _controller.value ?: return
         val videoId = MediaItems.videoId(c.currentMediaItem) ?: return
-        val video = _videos.value.firstOrNull { it.id == videoId } ?: return
+        val video = externalVideo?.takeIf { it.id == videoId }
+            ?: _videos.value.firstOrNull { it.id == videoId } ?: return
         val mime = when (displayName.substringAfterLast('.', "").lowercase()) {
             "vtt" -> MimeTypes.TEXT_VTT
             "ass", "ssa" -> MimeTypes.TEXT_SSA

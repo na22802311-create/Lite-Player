@@ -1,5 +1,6 @@
 package com.liteplayer.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -54,9 +55,23 @@ class MainActivity : ComponentActivity() {
 
     private val vm: MainViewModel by viewModels()
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleViewIntent(intent)
+    }
+
+    /** Membuka file audio/video yang dikirim aplikasi lain (Lite Player sebagai pemutar default). */
+    private fun handleViewIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        vm.openExternal(uri, intent.type)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) handleViewIntent(intent)
         setContent {
             val themeMode by vm.themeMode.collectAsStateWithLifecycle()
             val dark = isDarkFor(themeMode)
@@ -90,6 +105,14 @@ private fun AppRoot(vm: MainViewModel) {
     val ui by vm.player.collectAsStateWithLifecycle()
     val videoOpen by vm.videoScreenOpen.collectAsStateWithLifecycle()
     val fade by vm.fadeSeconds.collectAsStateWithLifecycle()
+    val nowPlayingRequest by vm.requestNowPlaying.collectAsStateWithLifecycle()
+
+    LaunchedEffect(nowPlayingRequest) {
+        if (nowPlayingRequest) {
+            showNowPlaying = true
+            vm.consumeNowPlayingRequest()
+        }
+    }
 
     // Izin notifikasi (Android 13+) agar kontrol pemutaran muncul di notifikasi.
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
