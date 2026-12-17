@@ -158,14 +158,38 @@ fun VideoPlayerScreen(vm: MainViewModel) {
     // Jeda dan simpan posisi saat aplikasi ke background.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
+        var pausedByStop = false
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                vm.persistVideoPosition()
-                controller?.pause()
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    vm.persistVideoPosition()
+                    val c = vm.controller.value
+                    val rotating = activity?.isChangingConfigurations == true
+                    if (c != null && c.isPlaying && !rotating) {
+                        c.pause()
+                        pausedByStop = true
+                    }
+                }
+                Lifecycle.Event.ON_START -> {
+                    // Lanjutkan otomatis jika video dijeda karena aplikasi sempat tertutup (mis. dialog izin).
+                    if (pausedByStop) {
+                        pausedByStop = false
+                        vm.controller.value?.play()
+                    }
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Pastikan video langsung berputar saat layar dibuka (termasuk saat dibuka dari aplikasi lain).
+    LaunchedEffect(Unit) {
+        vm.controller.value?.let { c ->
+            if (c.playbackState == androidx.media3.common.Player.STATE_IDLE) c.prepare()
+            if (!c.isPlaying) c.play()
+        }
     }
 
     // Simpan posisi tiap 5 detik.

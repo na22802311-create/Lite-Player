@@ -97,6 +97,7 @@ private enum class Dest(val label: String, val icon: ImageVector) {
 
 @Composable
 private fun AppRoot(vm: MainViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var destIndex by rememberSaveable { mutableIntStateOf(0) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     var showTimer by remember { mutableStateOf(false) }
@@ -116,8 +117,13 @@ private fun AppRoot(vm: MainViewModel) {
 
     // Izin notifikasi (Android 13+) agar kontrol pemutaran muncul di notifikasi.
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // Jangan menampilkan dialog izin saat aplikasi dibuka dari aplikasi lain untuk memutar file:
+    // dialog itu dapat menutup layar pemutar dan menghentikan pemutaran.
+    val launchedForView = remember {
+        (context as? android.app.Activity)?.intent?.action == android.content.Intent.ACTION_VIEW
+    }
     LaunchedEffect(Unit) {
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !launchedForView) {
             notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
     }
