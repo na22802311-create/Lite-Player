@@ -35,7 +35,7 @@ jobs:
           gradle-version: "8.10.2"
 
       - name: Assemble debug
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug --console=plain
 
       - name: Upload APK debug
         uses: actions/upload-artifact@v4
@@ -83,7 +83,7 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle assembleRelease --stacktrace
+        run: gradle assembleRelease --console=plain
 
       - name: Upload APK release
         uses: actions/upload-artifact@v4

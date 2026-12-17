@@ -166,7 +166,8 @@ class SettingsStore(private val context: Context) {
         ds.edit { prefs ->
             val keys: List<Preferences.Key<*>> =
                 prefs.asMap().keys.filter { it.name.startsWith(VIDEO_POS_PREFIX) }
-            keys.forEach { prefs.remove(it) }
+            @Suppress("UNCHECKED_CAST")
+            keys.forEach { prefs.remove(it as Preferences.Key<Any>) }
         }
     }
 

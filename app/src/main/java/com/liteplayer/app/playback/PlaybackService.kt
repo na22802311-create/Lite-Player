@@ -111,7 +111,7 @@ class PlaybackService : MediaSessionService() {
                 val extras = item.mediaMetadata.extras
                 val subUri = extras?.getString(MediaItems.KEY_SUB_URI)
                 if (subUri != null) {
-                    val mime = extras.getString(MediaItems.KEY_SUB_MIME) ?: MimeTypes.APPLICATION_SUBRIP
+                    val mime = extras?.getString(MediaItems.KEY_SUB_MIME) ?: MimeTypes.APPLICATION_SUBRIP
                     builder.setSubtitleConfigurations(
                         listOf(
                             MediaItem.SubtitleConfiguration.Builder(Uri.parse(subUri))
