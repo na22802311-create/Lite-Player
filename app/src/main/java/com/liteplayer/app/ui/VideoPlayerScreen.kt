@@ -32,6 +32,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.ScreenLockLandscape
+import androidx.compose.material.icons.rounded.ScreenLockPortrait
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Pause
@@ -108,6 +114,16 @@ fun VideoPlayerScreen(vm: MainViewModel) {
     val isLandscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
     var controlsVisible by remember { mutableStateOf(true) }
+    var locked by remember { mutableStateOf(false) }
+    var showUnlock by remember { mutableStateOf(false) }
+    // 0 = otomatis (ikut sensor), 1 = landscape, 2 = portrait
+    var rotationMode by remember {
+        mutableIntStateOf(
+            MediaItems.videoId(controller?.currentMediaItem)
+                ?.let { id -> videos.firstOrNull { it.id == id } }
+                ?.let { if (it.width > it.height) 1 else 0 } ?: 0
+        )
+    }
     var fillScreen by remember { mutableStateOf(false) }
     var speedMenu by remember { mutableStateOf(false) }
     var subtitleMenu by remember { mutableStateOf(false) }
@@ -138,11 +154,6 @@ fun VideoPlayerScreen(vm: MainViewModel) {
         insets?.hide(WindowInsetsCompat.Type.systemBars())
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val videoId = MediaItems.videoId(controller?.currentMediaItem)
-        val video = videos.firstOrNull { it.id == videoId }
-        if (video != null && video.width > video.height) {
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        }
         onDispose {
             insets?.show(WindowInsetsCompat.Type.systemBars())
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -216,7 +227,29 @@ fun VideoPlayerScreen(vm: MainViewModel) {
         }
     }
 
-    BackHandler { vm.closeVideo() }
+    LaunchedEffect(rotationMode) {
+        activity?.requestedOrientation = when (rotationMode) {
+            1 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            2 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            else -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+        }
+    }
+
+    // Tombol buka kunci otomatis hilang setelah 3 detik.
+    LaunchedEffect(showUnlock, locked) {
+        if (locked && showUnlock) {
+            delay(3_000)
+            showUnlock = false
+        }
+    }
+
+    BackHandler {
+        if (locked) {
+            showUnlock = true
+        } else {
+            vm.closeVideo()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -252,8 +285,11 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                 .fillMaxSize()
                 .pointerInput(Unit) {
                     detectTapGestures(
-                        onTap = { controlsVisible = !controlsVisible },
+                        onTap = {
+                            if (locked) showUnlock = !showUnlock else controlsVisible = !controlsVisible
+                        },
                         onDoubleTap = { offset ->
+                            if (locked) return@detectTapGestures
                             if (offset.x < size.width / 2) {
                                 vm.seekBy(-10_000L)
                                 hint = "−10 dtk"
@@ -274,6 +310,7 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                             volumeAccum = 0f
                         },
                         onVerticalDrag = { change, dragAmount ->
+                            if (locked) return@detectVerticalDragGestures
                             change.consume()
                             val fraction = -dragAmount / size.height.toFloat()
                             if (leftSide) {
@@ -314,6 +351,26 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                     .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             )
+        }
+
+        AnimatedVisibility(
+            visible = locked && showUnlock,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.CenterStart),
+        ) {
+            IconButton(
+                onClick = {
+                    locked = false
+                    showUnlock = false
+                    controlsVisible = true
+                },
+                modifier = Modifier
+                    .padding(start = 24.dp)
+                    .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(50)),
+            ) {
+                Icon(Icons.Rounded.LockOpen, contentDescription = "Buka kunci", tint = Color.White)
+            }
         }
 
         AnimatedVisibility(
@@ -396,13 +453,23 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                         }
                     }
                     IconButton(onClick = {
-                        activity?.requestedOrientation = if (isLandscape) {
-                            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-                        } else {
-                            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        rotationMode = (rotationMode + 1) % 3
+                        hint = when (rotationMode) {
+                            1 -> "Kunci landscape"
+                            2 -> "Kunci portrait"
+                            else -> "Rotasi otomatis"
                         }
+                        hintTick++
                     }) {
-                        Icon(Icons.Rounded.ScreenRotation, contentDescription = "Putar layar", tint = Color.White)
+                        Icon(
+                            when (rotationMode) {
+                                1 -> Icons.Rounded.ScreenLockLandscape
+                                2 -> Icons.Rounded.ScreenLockPortrait
+                                else -> Icons.Rounded.ScreenRotation
+                            },
+                            contentDescription = "Mode rotasi layar",
+                            tint = Color.White,
+                        )
                     }
                     IconButton(onClick = { fillScreen = !fillScreen }) {
                         Icon(
@@ -417,9 +484,17 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                 Row(
                     modifier = Modifier.align(Alignment.Center),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    IconButton(onClick = { vm.seekBy(-10_000L) }, modifier = Modifier.size(56.dp)) {
+                    IconButton(onClick = { vm.previousVideo() }, enabled = ui.hasPrevious, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            Icons.Rounded.SkipPrevious,
+                            contentDescription = "Video sebelumnya",
+                            tint = if (ui.hasPrevious) Color.White else Color.White.copy(alpha = 0.35f),
+                            modifier = Modifier.size(32.dp),
+                        )
+                    }
+                    IconButton(onClick = { vm.seekBy(-10_000L) }, modifier = Modifier.size(52.dp)) {
                         Icon(Icons.Rounded.Replay10, contentDescription = "Mundur 10 detik", tint = Color.White, modifier = Modifier.size(36.dp))
                     }
                     IconButton(
@@ -438,6 +513,14 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                     IconButton(onClick = { vm.seekBy(10_000L) }, modifier = Modifier.size(56.dp)) {
                         Icon(Icons.Rounded.Forward10, contentDescription = "Maju 10 detik", tint = Color.White, modifier = Modifier.size(36.dp))
                     }
+                    IconButton(onClick = { vm.next() }, enabled = ui.hasNext, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            Icons.Rounded.SkipNext,
+                            contentDescription = "Video berikutnya",
+                            tint = if (ui.hasNext) Color.White else Color.White.copy(alpha = 0.35f),
+                            modifier = Modifier.size(32.dp),
+                        )
+                    }
                 }
 
                 // Bar bawah
@@ -449,6 +532,17 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                         .safeDrawingPadding()
                         .padding(horizontal = 16.dp),
                 ) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = {
+                            locked = true
+                            controlsVisible = false
+                            showUnlock = true
+                            hint = "Layar dikunci"
+                            hintTick++
+                        }) {
+                            Icon(Icons.Rounded.Lock, contentDescription = "Kunci layar", tint = Color.White)
+                        }
+                    }
                     VideoSeekBar(vm = vm, controller = controller, onSeeking = { seeking = it })
                 }
             }

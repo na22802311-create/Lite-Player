@@ -155,7 +155,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _loading.value = true
             _tracks.value = repository.loadTracks()
-            _videos.value = repository.loadVideos()
+            // Urutan alami (episode 2 sebelum episode 10) agar tombol Next berurutan.
+            _videos.value = repository.loadVideos().sortedWith { a, b -> naturalCompare(a.title, b.title) }
             _loading.value = false
         }
     }
@@ -267,7 +268,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         c.trackSelectionParameters = c.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
             .build()
-        c.setMediaItem(MediaItems.fromVideo(video), start)
+        // Antrean berisi semua video agar tombol Next/Previous berfungsi; file eksternal diputar sendiri.
+        val queue = _videos.value
+        val index = if (video.id >= 0L) queue.indexOfFirst { it.id == video.id } else -1
+        if (index >= 0) {
+            c.setMediaItems(queue.map { MediaItems.fromVideo(it) }, index, start)
+        } else {
+            c.setMediaItem(MediaItems.fromVideo(video), start)
+        }
         c.prepare()
         c.play()
         _videoScreenOpen.value = true
@@ -327,9 +335,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         c.trackSelectionParameters = c.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
             .build()
-        c.setMediaItem(MediaItems.fromVideo(video, uri, mime), position)
+        val index = c.currentMediaItemIndex
+        c.replaceMediaItem(index, MediaItems.fromVideo(video, uri, mime))
+        c.seekTo(index, position)
         c.prepare()
         c.playWhenReady = wasPlaying
+    }
+
+    fun previousVideo() {
+        _controller.value?.seekToPreviousMediaItem()
+    }
+
+    private fun naturalCompare(a: String, b: String): Int {
+        var i = 0
+        var j = 0
+        while (i < a.length && j < b.length) {
+            val ca = a[i]
+            val cb = b[j]
+            if (ca.isDigit() && cb.isDigit()) {
+                var ie = i
+                while (ie < a.length && a[ie].isDigit()) ie++
+                var je = j
+                while (je < b.length && b[je].isDigit()) je++
+                val na = a.substring(i, ie).trimStart('0')
+                val nb = b.substring(j, je).trimStart('0')
+                if (na.length != nb.length) return na.length - nb.length
+                val c = na.compareTo(nb)
+                if (c != 0) return c
+                i = ie
+                j = je
+            } else {
+                val c = ca.lowercaseChar().compareTo(cb.lowercaseChar())
+                if (c != 0) return c
+                i++
+                j++
+            }
+        }
+        return (a.length - i) - (b.length - j)
     }
 
     // ---------- Favorit & Playlist ----------
