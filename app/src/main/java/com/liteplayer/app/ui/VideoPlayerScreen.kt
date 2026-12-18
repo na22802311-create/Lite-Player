@@ -18,6 +18,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -129,6 +131,7 @@ fun VideoPlayerScreen(vm: MainViewModel) {
 
     var controlsVisible by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
+    var boosting by remember { mutableStateOf(false) }
     var panelOpen by remember { mutableStateOf(false) }
     var showEq by remember { mutableStateOf(false) }
     var showTimer by remember { mutableStateOf(false) }
@@ -311,6 +314,23 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                 .fillMaxSize()
                 .pointerInput(Unit) {
                     detectTapGestures(
+                        onPress = {
+                            if (locked) return@detectTapGestures
+                            // Tahan layar = 2x selama jari menempel, lepas = kembali normal.
+                            coroutineScope {
+                                var normal: Float? = null
+                                val job = launch {
+                                    delay(400)
+                                    normal = vm.player.value.speed
+                                    vm.setSpeed(2f)
+                                    boosting = true
+                                }
+                                tryAwaitRelease()
+                                job.cancel()
+                                normal?.let { vm.setSpeed(it) }
+                                boosting = false
+                            }
+                        },
                         onTap = {
                             if (locked) showUnlock = !showUnlock else controlsVisible = !controlsVisible
                         },
@@ -408,6 +428,24 @@ fun VideoPlayerScreen(vm: MainViewModel) {
             )
         }
         if (showTimer) SleepTimerSheet(fadeSeconds = fade, onDismiss = { showTimer = false })
+
+        AnimatedVisibility(
+            visible = boosting,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 96.dp),
+        ) {
+            Text(
+                "2x ▶▶",
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier
+                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50))
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+        }
 
         AnimatedVisibility(
             visible = locked && showUnlock,
