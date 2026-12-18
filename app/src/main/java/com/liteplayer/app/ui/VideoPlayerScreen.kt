@@ -33,6 +33,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.media3.common.Player
+import com.liteplayer.app.PlayerUi
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.ScreenLockLandscape
 import androidx.compose.material.icons.rounded.ScreenLockPortrait
@@ -110,11 +123,15 @@ fun VideoPlayerScreen(vm: MainViewModel) {
     val view = LocalView.current
     val controller by vm.controller.collectAsStateWithLifecycle()
     val ui by vm.player.collectAsStateWithLifecycle()
+    val fade by vm.fadeSeconds.collectAsStateWithLifecycle()
     val videos by vm.videos.collectAsStateWithLifecycle()
     val isLandscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
     var controlsVisible by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
+    var panelOpen by remember { mutableStateOf(false) }
+    var showEq by remember { mutableStateOf(false) }
+    var showTimer by remember { mutableStateOf(false) }
     var showUnlock by remember { mutableStateOf(false) }
     // 0 = otomatis (ikut sensor), 1 = landscape, 2 = portrait
     var rotationMode by remember {
@@ -140,6 +157,13 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                 0.5f
             }
         )
+    }
+
+    val applyBrightness: (Float) -> Unit = { value ->
+        brightness = value.coerceIn(0.02f, 1f)
+        activity?.window?.let { w ->
+            w.attributes = w.attributes.also { it.screenBrightness = brightness }
+        }
     }
 
     val subtitlePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -246,6 +270,8 @@ fun VideoPlayerScreen(vm: MainViewModel) {
     BackHandler {
         if (locked) {
             showUnlock = true
+        } else if (panelOpen) {
+            panelOpen = false
         } else {
             vm.closeVideo()
         }
@@ -354,6 +380,36 @@ fun VideoPlayerScreen(vm: MainViewModel) {
         }
 
         AnimatedVisibility(
+            visible = panelOpen,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            VideoSettingsPanel(
+                ui = ui,
+                vm = vm,
+                brightness = brightness,
+                onBrightness = applyBrightness,
+                audioManager = audioManager,
+                onPickSubtitle = {
+                    panelOpen = false
+                    subtitlePicker.launch(arrayOf("*/*"))
+                },
+                onOpenEqualizer = { showEq = true },
+                onOpenTimer = { showTimer = true },
+                onClose = { panelOpen = false },
+            )
+        }
+
+        if (showEq) {
+            EqualizerSheet(
+                onPersist = { enabled, levels -> vm.persistEqualizer(enabled, levels) },
+                onDismiss = { showEq = false },
+            )
+        }
+        if (showTimer) SleepTimerSheet(fadeSeconds = fade, onDismiss = { showTimer = false })
+
+        AnimatedVisibility(
             visible = locked && showUnlock,
             enter = fadeIn(),
             exit = fadeOut(),
@@ -401,57 +457,6 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    Box {
-                        IconButton(onClick = { subtitleMenu = true }) {
-                            Icon(Icons.Rounded.Subtitles, contentDescription = "Subtitle", tint = Color.White)
-                        }
-                        DropdownMenu(expanded = subtitleMenu, onDismissRequest = { subtitleMenu = false }) {
-                            DropdownMenuItem(
-                                text = { Text("Muat file subtitle…") },
-                                onClick = {
-                                    subtitleMenu = false
-                                    subtitlePicker.launch(arrayOf("*/*"))
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        when {
-                                            !ui.hasSubtitles -> "Tidak ada subtitle aktif"
-                                            ui.subtitlesEnabled -> "Matikan subtitle"
-                                            else -> "Nyalakan subtitle"
-                                        }
-                                    )
-                                },
-                                enabled = ui.hasSubtitles,
-                                onClick = {
-                                    subtitleMenu = false
-                                    vm.setSubtitlesEnabled(!ui.subtitlesEnabled)
-                                },
-                            )
-                        }
-                    }
-                    Box {
-                        IconButton(onClick = { speedMenu = true }) {
-                            Icon(Icons.Rounded.Speed, contentDescription = "Kecepatan", tint = Color.White)
-                        }
-                        DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
-                            SpeedOptions.forEach { s ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            (if (s == 1f) "Normal" else "${s}x") +
-                                                if (ui.speed == s) "  ✓" else ""
-                                        )
-                                    },
-                                    onClick = {
-                                        speedMenu = false
-                                        vm.setSpeed(s)
-                                    },
-                                )
-                            }
-                        }
-                    }
                     IconButton(onClick = {
                         rotationMode = (rotationMode + 1) % 3
                         hint = when (rotationMode) {
@@ -477,6 +482,12 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                             contentDescription = if (fillScreen) "Sesuaikan layar" else "Isi layar penuh",
                             tint = Color.White,
                         )
+                    }
+                    IconButton(onClick = {
+                        panelOpen = true
+                        controlsVisible = false
+                    }) {
+                        Icon(Icons.Rounded.Tune, contentDescription = "Pengaturan video", tint = Color.White)
                     }
                 }
 
@@ -586,5 +597,184 @@ private fun VideoSeekBar(
                 .padding(horizontal = 8.dp),
         )
         Text(formatDuration(duration), color = Color.White, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun PanelLabel(text: String, value: String? = null) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        if (value != null) {
+            Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun PanelAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(enabled) { detectTapGestures(onTap = { if (enabled) onClick() }) }
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+            modifier = Modifier.padding(start = 16.dp),
+        )
+    }
+}
+
+/** Panel pengaturan di sisi kanan: pengulangan, kecerahan, volume, kecepatan, subtitle, equalizer, timer, muat ulang. */
+@Composable
+private fun VideoSettingsPanel(
+    ui: PlayerUi,
+    vm: MainViewModel,
+    brightness: Float,
+    onBrightness: (Float) -> Unit,
+    audioManager: AudioManager,
+    onPickSubtitle: () -> Unit,
+    onOpenEqualizer: () -> Unit,
+    onOpenTimer: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val maxVolume = remember { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
+    var volume by remember { mutableIntStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)) }
+
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Color(0xFF8FB2F2),
+            onPrimary = Color(0xFF0E2A5C),
+            secondaryContainer = Color(0xFF29406B),
+            onSecondaryContainer = Color(0xFFDCE6F8),
+            surface = Color(0xFF181B20),
+            onSurface = Color(0xFFE5E7EC),
+            onSurfaceVariant = Color(0xFF9AA2B0),
+            outline = Color(0xFF3A404A),
+        ),
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Ketuk area gelap di luar panel untuk menutup.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.35f))
+                    .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) },
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .widthIn(max = 340.dp)
+                    .fillMaxWidth(0.9f)
+                    .background(Color(0xF2181B20))
+                    .pointerInput(Unit) { detectTapGestures(onTap = { }) }
+                    .safeDrawingPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Pengaturan video",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Tutup", tint = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+
+                val repeatLabel = when {
+                    ui.shuffle -> "Acak"
+                    ui.repeatMode == Player.REPEAT_MODE_ALL -> "Ulangi semua"
+                    ui.repeatMode == Player.REPEAT_MODE_ONE -> "Ulangi satu"
+                    else -> "Mati"
+                }
+                PanelLabel("Mode pengulangan", repeatLabel)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !ui.shuffle && ui.repeatMode == Player.REPEAT_MODE_OFF,
+                        onClick = {
+                            vm.setRepeat(Player.REPEAT_MODE_OFF)
+                            if (ui.shuffle) vm.toggleShuffle()
+                        },
+                        label = { Text("Mati") },
+                    )
+                    FilterChip(
+                        selected = ui.repeatMode == Player.REPEAT_MODE_ALL,
+                        onClick = { vm.setRepeat(Player.REPEAT_MODE_ALL) },
+                        label = { Text("Semua") },
+                    )
+                    FilterChip(
+                        selected = ui.repeatMode == Player.REPEAT_MODE_ONE,
+                        onClick = { vm.setRepeat(Player.REPEAT_MODE_ONE) },
+                        label = { Text("Satu") },
+                    )
+                    FilterChip(
+                        selected = ui.shuffle,
+                        onClick = { vm.toggleShuffle() },
+                        label = { Text("Acak") },
+                    )
+                }
+
+                PanelLabel("Kecerahan", "${(brightness * 100).toInt()}%")
+                Slider(
+                    value = brightness.coerceIn(0.02f, 1f),
+                    onValueChange = onBrightness,
+                    valueRange = 0.02f..1f,
+                )
+
+                PanelLabel("Volume", "${volume * 100 / maxVolume}%")
+                Slider(
+                    value = volume.toFloat(),
+                    onValueChange = {
+                        volume = it.toInt()
+                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, volume, 0)
+                    },
+                    valueRange = 0f..maxVolume.toFloat(),
+                )
+
+                PanelLabel("Kecepatan", if (ui.speed == 1f) "Normal" else "${ui.speed}x")
+                SpeedOptions.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { s ->
+                            FilterChip(
+                                selected = ui.speed == s,
+                                onClick = { vm.setSpeed(s) },
+                                label = { Text(if (s == 1f) "1x" else "${s}x") },
+                            )
+                        }
+                    }
+                }
+
+                PanelAction(Icons.Rounded.Subtitles, "Muat file subtitle…", onClick = onPickSubtitle)
+                PanelAction(
+                    Icons.Rounded.Subtitles,
+                    when {
+                        !ui.hasSubtitles -> "Tidak ada subtitle aktif"
+                        ui.subtitlesEnabled -> "Matikan subtitle"
+                        else -> "Nyalakan subtitle"
+                    },
+                    enabled = ui.hasSubtitles,
+                    onClick = { vm.setSubtitlesEnabled(!ui.subtitlesEnabled) },
+                )
+                PanelAction(Icons.Rounded.Equalizer, "Equalizer", onClick = onOpenEqualizer)
+                PanelAction(Icons.Rounded.Bedtime, "Sleep timer", onClick = onOpenTimer)
+                PanelAction(Icons.Rounded.Refresh, "Muat ulang video") {
+                    vm.reloadCurrent()
+                    onClose()
+                }
+            }
+        }
     }
 }

@@ -366,6 +366,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         c.playWhenReady = wasPlaying
     }
 
+    fun setRepeat(mode: Int) {
+        _controller.value?.repeatMode = mode
+    }
+
+    /** Memuat ulang video yang sedang diputar dari posisi terakhir (berguna jika macet atau layar hitam). */
+    fun reloadCurrent() {
+        val c = _controller.value ?: return
+        val position = c.currentPosition
+        c.stop()
+        c.seekTo(position)
+        c.prepare()
+        c.play()
+    }
+
     fun previousVideo() {
         _controller.value?.seekToPreviousMediaItem()
     }
