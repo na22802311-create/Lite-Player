@@ -32,8 +32,11 @@ Pemutar musik dan video **offline** yang ringan, minimalis, dan modern. Tanpa lo
 
 ## Format yang didukung
 
-- Musik: MP3
-- Video: MP4, MKV, AVI, MOV, WEBM, 3GP
+**Musik:** MP3, WAV, FLAC, AAC, M4A, OGG
+
+**Video:** MP4, MKV, AVI, MOV, WEBM, 3GP
+
+Daftar musik di aplikasi hanya menampilkan file MP3 supaya tidak tercampur audio game atau aplikasi. Format musik lain tetap bisa diputar dengan membukanya dari pengelola file.
 
 ## Dukungan Android
 
