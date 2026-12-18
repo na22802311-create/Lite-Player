@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -66,6 +67,7 @@ private fun MusicContent(vm: MainViewModel) {
     val favorites by vm.favorites.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val ui by vm.player.collectAsStateWithLifecycle()
+    val hiddenFolders by vm.hiddenFolders.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var openPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -112,7 +114,13 @@ private fun MusicContent(vm: MainViewModel) {
                 currentMediaId = ui.mediaId,
                 onBack = { openFolderKey = null },
             )
-            tab == 1 -> FoldersTab(tracks, onOpen = { openFolderKey = it })
+            tab == 1 -> FoldersTab(
+                tracks = tracks,
+                hidden = hiddenFolders,
+                onOpen = { openFolderKey = it },
+                onHide = { vm.hideFolder(it) },
+                onUnhide = { vm.unhideFolder(it) },
+            )
             tab == 2 && openPlaylist != null -> PlaylistDetail(
                 vm = vm,
                 playlist = openPlaylist,
@@ -450,44 +458,112 @@ private fun PlaylistDetail(
 private fun folderTitle(folder: String): String =
     if (folder.isBlank()) "Penyimpanan internal" else folder.trim('/').substringAfterLast('/')
 
-/** Daftar folder yang berisi musik (termasuk subfolder), beserta jumlah lagunya. */
+/** Daftar folder yang berisi musik (termasuk subfolder). Folder yang bukan musik bisa disembunyikan. */
 @Composable
-private fun FoldersTab(tracks: List<Track>, onOpen: (String) -> Unit) {
+private fun FoldersTab(
+    tracks: List<Track>,
+    hidden: Set<String>,
+    onOpen: (String) -> Unit,
+    onHide: (String) -> Unit,
+    onUnhide: (String) -> Unit,
+) {
     val groups = remember(tracks) {
         tracks.groupBy { it.folder }.entries.sortedBy { folderTitle(it.key).lowercase() }
     }
-    if (groups.isEmpty()) {
-        EmptyState(Icons.Rounded.Folder, "Belum ada folder musik", "Folder yang berisi musik akan muncul di sini.")
-        return
-    }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 16.dp),
-    ) {
-        itemsIndexed(groups, key = { _, g -> g.key }) { _, g ->
+    var manage by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (hidden.isNotEmpty()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onOpen(g.key) }
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .clickable { manage = true }
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 16.dp),
-                ) {
-                    Text(folderTitle(g.key), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                    Text(
-                        "${g.value.size} lagu" + if (g.key.isNotBlank()) " · ${g.key}" else "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
+                Text(
+                    "${hidden.size} folder disembunyikan",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Text("Kelola", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        if (groups.isEmpty()) {
+            EmptyState(Icons.Rounded.Folder, "Belum ada folder musik", "Folder yang berisi musik akan muncul di sini.")
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 16.dp),
+            ) {
+                itemsIndexed(groups, key = { _, g -> g.key }) { _, g ->
+                    var menu by remember { mutableStateOf(false) }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpen(g.key) }
+                            .padding(start = 20.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 16.dp),
+                        ) {
+                            Text(folderTitle(g.key), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                            Text(
+                                "${g.value.size} lagu" + if (g.key.isNotBlank()) " · ${g.key}" else "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                        Box {
+                            IconButton(onClick = { menu = true }) {
+                                Icon(Icons.Rounded.MoreVert, contentDescription = "Opsi folder", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Sembunyikan folder") },
+                                    onClick = {
+                                        menu = false
+                                        onHide(g.key)
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    if (manage) {
+        AlertDialog(
+            onDismissRequest = { manage = false },
+            title = { Text("Folder disembunyikan") },
+            text = {
+                Column {
+                    if (hidden.isEmpty()) Text("Tidak ada folder yang disembunyikan.")
+                    hidden.sorted().forEach { folder ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (folder.isBlank()) "Penyimpanan internal" else folder,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = { onUnhide(folder) }) { Text("Tampilkan") }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { manage = false }) { Text("Tutup") } },
+        )
     }
 }
 

@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -57,7 +58,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Library ----------
     private val _tracks = MutableStateFlow<List<Track>>(emptyList())
-    val tracks: StateFlow<List<Track>> = _tracks.asStateFlow()
+    val hiddenFolders: StateFlow<Set<String>> =
+        settings.hiddenFolders.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    /** Lagu dari semua folder kecuali yang disembunyikan pengguna. */
+    val tracks: StateFlow<List<Track>> = combine(_tracks, hiddenFolders) { all, hidden ->
+        if (hidden.isEmpty()) all else all.filter { it.folder !in hidden }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun hideFolder(folder: String) {
+        viewModelScope.launch { settings.hideFolder(folder) }
+    }
+
+    fun unhideFolder(folder: String) {
+        viewModelScope.launch { settings.unhideFolder(folder) }
+    }
 
     private val _videos = MutableStateFlow<List<VideoItem>>(emptyList())
     val videos: StateFlow<List<VideoItem>> = _videos.asStateFlow()

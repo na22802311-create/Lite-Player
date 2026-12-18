@@ -32,6 +32,7 @@ class SettingsStore(private val context: Context) {
         val FADE_SECONDS = longPreferencesKey("fade_seconds")
         val REMEMBER_VIDEO = booleanPreferencesKey("remember_video_position")
         val FAVORITES = stringSetPreferencesKey("favorites")
+        val HIDDEN_FOLDERS = stringSetPreferencesKey("hidden_folders")
         val PLAYLISTS = stringPreferencesKey("playlists_json")
         val EQ_ENABLED = booleanPreferencesKey("eq_enabled")
         val EQ_LEVELS = stringPreferencesKey("eq_levels")
@@ -63,6 +64,18 @@ class SettingsStore(private val context: Context) {
             if (!current.add(key)) current.remove(key)
             prefs[FAVORITES] = current
         }
+    }
+
+    // ---------- Folder musik yang disembunyikan ----------
+
+    val hiddenFolders: Flow<Set<String>> = ds.data.map { it[HIDDEN_FOLDERS].orEmpty() }
+
+    suspend fun hideFolder(folder: String) {
+        ds.edit { it[HIDDEN_FOLDERS] = it[HIDDEN_FOLDERS].orEmpty() + folder }
+    }
+
+    suspend fun unhideFolder(folder: String) {
+        ds.edit { it[HIDDEN_FOLDERS] = it[HIDDEN_FOLDERS].orEmpty() - folder }
     }
 
     // ---------- Playlist ----------
