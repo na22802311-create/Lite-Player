@@ -71,6 +71,11 @@ fun LitePlayerTheme(mode: String, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (isDarkFor(mode)) DarkColors else LightColors,
         shapes = LiteShapes,
-        content = content,
-    )
+    ) {
+        val colors = MaterialTheme.colorScheme
+        // Surface menetapkan warna teks default; tanpa ini judul layar berwarna hitam di mode gelap.
+        androidx.compose.material3.Surface(color = colors.background, contentColor = colors.onBackground) {
+            content()
+        }
+    }
 }

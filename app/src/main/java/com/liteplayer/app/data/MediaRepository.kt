@@ -7,6 +7,18 @@ import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Ekstensi musik yang umum dipakai. */
+private val MusicExtensions = listOf("mp3", "flac", "wav", "aac", "m4a", "ogg", "oga", "opus", "wma")
+
+/** Folder yang berisi audio non-musik: voice note, rekaman, nada dering, data aplikasi/game. */
+private val ExcludedFolders = listOf(
+    "WhatsApp", "Voice Notes", "Recordings", "Recorder", "Call", "Ringtones",
+    "Notifications", "Alarms", "Android/data", "Android/media", "Sounds",
+)
+
+/** Lagu lebih pendek dari ini (detik) dianggap bukan musik, mis. efek suara. */
+private const val MIN_SONG_MS = 30_000L
+
 /** Membaca file audio dan video perangkat lewat MediaStore. */
 class MediaRepository(private val context: Context) {
 
@@ -25,15 +37,22 @@ class MediaRepository(private val context: Context) {
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.DATE_ADDED,
         )
+        // Hanya format musik umum, bukan semua file audio (voice note, rekaman, nada dering, efek suara game).
+        val extClause = MusicExtensions.joinToString(" OR ") { "${MediaStore.Audio.Media.DISPLAY_NAME} LIKE ?" }
+        @Suppress("DEPRECATION")
+        val pathColumn = if (Build.VERSION.SDK_INT >= 29) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA
+        val pathClause = ExcludedFolders.joinToString(" AND ") { "$pathColumn NOT LIKE ?" }
         val selection = "${MediaStore.Audio.Media.IS_RINGTONE} = 0 AND " +
             "${MediaStore.Audio.Media.IS_ALARM} = 0 AND " +
             "${MediaStore.Audio.Media.IS_NOTIFICATION} = 0 AND " +
-            "${MediaStore.Audio.Media.DURATION} >= 5000"
+            "${MediaStore.Audio.Media.DURATION} >= $MIN_SONG_MS AND " +
+            "($extClause) AND ($pathClause)"
+        val selectionArgs = (MusicExtensions.map { "%.$it" } + ExcludedFolders.map { "%$it%" }).toTypedArray()
         val order = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
 
         val result = ArrayList<Track>()
         try {
-            context.contentResolver.query(collection, projection, selection, null, order)?.use { c ->
+            context.contentResolver.query(collection, projection, selection, selectionArgs, order)?.use { c ->
                 val idCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
                 val titleCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
                 val artistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
