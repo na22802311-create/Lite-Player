@@ -3,7 +3,6 @@ name: Android Build
 on:
   push:
     branches: [ main ]
-    tags: [ "v*" ]
   workflow_dispatch:
 
 permissions:
@@ -50,10 +49,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Versi dibaca dari file VERSION. Jika rilis v<VERSION> belum ada di GitHub, APK akan dirilis.
       - name: Tentukan versi
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            echo "APP_VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          VER=$(tr -d ' \r\n' < VERSION)
+          echo "APP_VERSION_NAME=$VER" >> "$GITHUB_ENV"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          if [ "${GITHUB_REF_NAME}" = "main" ] && ! gh release view "v$VER" >/dev/null 2>&1; then
+            echo "PUBLISH=true" >> "$GITHUB_ENV"
+          else
+            echo "PUBLISH=false" >> "$GITHUB_ENV"
           fi
 
       - uses: actions/setup-java@v4
@@ -79,7 +86,7 @@ jobs:
             echo "key_alias=$KEY_ALIAS" >> "$GITHUB_OUTPUT"
             echo "key_pass=$KEY_PASSWORD" >> "$GITHUB_OUTPUT"
             echo "Memakai keystore dari GitHub Secrets."
-          elif [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+          elif [ "$PUBLISH" = "true" ]; then
             echo "::error::Rilis resmi butuh secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD."
             exit 1
           else
@@ -110,13 +117,13 @@ jobs:
           retention-days: 30
 
       - name: Publikasikan GitHub Release
-        if: github.ref_type == 'tag'
+        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/*.apk "LitePlayer-${GITHUB_REF_NAME}.apk"
-          gh release create "$GITHUB_REF_NAME" "LitePlayer-${GITHUB_REF_NAME}.apk" \
-            --title "Lite Player ${GITHUB_REF_NAME}" --generate-notes
+          cp app/build/outputs/apk/release/*.apk "LitePlayer-v${VER}.apk"
+          gh release create "v${VER}" "LitePlayer-v${VER}.apk" \
+            --target "$GITHUB_SHA" --title "Lite Player v${VER}" --generate-notes
 
       - name: Hapus keystore
         if: always()
