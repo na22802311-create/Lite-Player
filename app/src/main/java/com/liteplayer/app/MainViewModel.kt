@@ -87,7 +87,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val fadeSeconds: StateFlow<Long> =
         settings.fadeSeconds.stateIn(viewModelScope, SharingStarted.Eagerly, 10L)
     val minSongSeconds: StateFlow<Long> =
-        settings.minSongSeconds.stateIn(viewModelScope, SharingStarted.Eagerly, 10L)
+        settings.minSongSeconds.stateIn(viewModelScope, SharingStarted.Eagerly, 120L)
     val rememberVideo: StateFlow<Boolean> =
         settings.rememberVideoPosition.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val favorites: StateFlow<Set<Long>> =

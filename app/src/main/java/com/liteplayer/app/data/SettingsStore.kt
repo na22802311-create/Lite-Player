@@ -53,7 +53,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setRememberVideoPosition(value: Boolean) = ds.edit { it[REMEMBER_VIDEO] = value }
 
     /** Lagu lebih pendek dari ini (detik) tidak ditampilkan. 0 = tampilkan semua. */
-    val minSongSeconds: Flow<Long> = ds.data.map { it[MIN_SONG_SECONDS] ?: 10L }
+    val minSongSeconds: Flow<Long> = ds.data.map { it[MIN_SONG_SECONDS] ?: 120L }
     suspend fun setMinSongSeconds(value: Long) = ds.edit { it[MIN_SONG_SECONDS] = value }
 
     // ---------- Favorit ----------
