@@ -40,7 +40,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.clickable
@@ -106,7 +105,7 @@ fun NowPlayingScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onClose) {
-                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Tutup")
+                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = tr("Tutup"))
                 }
                 Text(
                     "Sedang diputar",
@@ -116,7 +115,7 @@ fun NowPlayingScreen(
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = onOpenEqualizer) {
-                    Icon(Icons.Rounded.Equalizer, contentDescription = "Equalizer")
+                    Icon(Icons.Rounded.Equalizer, contentDescription = tr("Equalizer"))
                 }
             }
 
@@ -180,7 +179,7 @@ fun NowPlayingScreen(
                 ) {
                     Icon(
                         if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = "Favorit",
+                        contentDescription = tr("Favorit"),
                         tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -197,12 +196,12 @@ fun NowPlayingScreen(
                 IconButton(onClick = { vm.toggleShuffle() }) {
                     Icon(
                         Icons.Rounded.Shuffle,
-                        contentDescription = "Acak",
+                        contentDescription = tr("Acak"),
                         tint = if (ui.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 IconButton(onClick = { vm.previous() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.SkipPrevious, contentDescription = "Sebelumnya", modifier = Modifier.size(36.dp))
+                    Icon(Icons.Rounded.SkipPrevious, contentDescription = tr("Sebelumnya"), modifier = Modifier.size(36.dp))
                 }
                 IconButton(
                     onClick = { vm.togglePlayPause() },
@@ -221,12 +220,12 @@ fun NowPlayingScreen(
                     )
                 }
                 IconButton(onClick = { vm.next() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.SkipNext, contentDescription = "Berikutnya", modifier = Modifier.size(36.dp))
+                    Icon(Icons.Rounded.SkipNext, contentDescription = tr("Berikutnya"), modifier = Modifier.size(36.dp))
                 }
                 IconButton(onClick = { vm.cycleRepeat() }) {
                     Icon(
                         if (ui.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                        contentDescription = "Ulangi",
+                        contentDescription = tr("Ulangi"),
                         tint = if (ui.repeatMode != Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -243,14 +242,14 @@ fun NowPlayingScreen(
                 IconButton(onClick = { showAddToPlaylist = true }, enabled = trackId != null) {
                     Icon(
                         Icons.Rounded.PlaylistAdd,
-                        contentDescription = "Tambah ke playlist",
+                        contentDescription = tr("Tambah ke playlist"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 IconButton(onClick = { showQueue = !showQueue }) {
                     Icon(
                         Icons.AutoMirrored.Rounded.QueueMusic,
-                        contentDescription = "Antrean lagu",
+                        contentDescription = tr("Antrean lagu"),
                         tint = if (showQueue) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -321,7 +320,7 @@ private fun TimerButton(onOpen: () -> Unit) {
         IconButton(onClick = onOpen) {
             Icon(
                 Icons.Rounded.Bedtime,
-                contentDescription = "Sleep timer",
+                contentDescription = tr("Sleep timer"),
                 tint = if (timer.phase != TimerPhase.Idle) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurfaceVariant,
             )

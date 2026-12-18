@@ -17,7 +17,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +38,7 @@ fun SettingsScreen(vm: MainViewModel, onOpenSleepTimer: () -> Unit, onOpenEquali
     val theme by vm.themeMode.collectAsStateWithLifecycle()
     val fade by vm.fadeSeconds.collectAsStateWithLifecycle()
     val minSong by vm.minSongSeconds.collectAsStateWithLifecycle()
+    val language by vm.language.collectAsStateWithLifecycle()
     val rememberPos by vm.rememberVideo.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
 
@@ -64,6 +64,26 @@ fun SettingsScreen(vm: MainViewModel, onOpenSleepTimer: () -> Unit, onOpenEquali
                 FilterChip(
                     selected = theme == mode,
                     onClick = { vm.setThemeMode(mode) },
+                    label = { Text(label) },
+                )
+            }
+        }
+
+        Text(
+            "Bahasa",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(AppLanguage.SYSTEM to "Sistem", AppLanguage.ID to "Indonesia", AppLanguage.EN to "English").forEach { (code, label) ->
+                FilterChip(
+                    selected = language == code,
+                    onClick = { vm.setLanguage(code) },
                     label = { Text(label) },
                 )
             }

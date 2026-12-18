@@ -29,6 +29,7 @@ class SettingsStore(private val context: Context) {
 
     private companion object {
         val THEME = stringPreferencesKey("theme_mode")
+        val LANGUAGE = stringPreferencesKey("language")
         val FADE_SECONDS = longPreferencesKey("fade_seconds")
         val REMEMBER_VIDEO = booleanPreferencesKey("remember_video_position")
         val MIN_SONG_SECONDS = longPreferencesKey("min_song_seconds")
@@ -44,6 +45,10 @@ class SettingsStore(private val context: Context) {
 
     val themeMode: Flow<String> = ds.data.map { it[THEME] ?: ThemeMode.SYSTEM }
     suspend fun setThemeMode(mode: String) = ds.edit { it[THEME] = mode }
+
+    /** Pilihan bahasa: "system", "id", atau "en". */
+    val language: Flow<String> = ds.data.map { it[LANGUAGE] ?: "system" }
+    suspend fun setLanguage(value: String) = ds.edit { it[LANGUAGE] = value }
 
     /** Durasi fade out musik sebelum sleep timer selesai (detik). 0 = nonaktif. */
     val fadeSeconds: Flow<Long> = ds.data.map { it[FADE_SECONDS] ?: 10L }

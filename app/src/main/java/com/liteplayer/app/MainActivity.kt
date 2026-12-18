@@ -21,7 +21,10 @@ import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Text
+import com.liteplayer.app.ui.Text
+import com.liteplayer.app.ui.AppLanguage
+import com.liteplayer.app.ui.provideLanguage
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,18 +84,22 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            LitePlayerTheme(themeMode) {
-                AppRoot(vm)
+            val languageChoice by vm.language.collectAsStateWithLifecycle()
+            val lang = AppLanguage.resolve(languageChoice)
+            CompositionLocalProvider(provideLanguage(lang)) {
+                LitePlayerTheme(themeMode) {
+                    AppRoot(vm)
+                }
             }
         }
     }
 }
 
 private enum class Dest(val label: String, val icon: ImageVector) {
-    Home("Home", Icons.Rounded.Home),
-    Music("Music", Icons.Rounded.MusicNote),
+    Home("Beranda", Icons.Rounded.Home),
+    Music("Musik", Icons.Rounded.MusicNote),
     Video("Video", Icons.Rounded.VideoLibrary),
-    Settings("Settings", Icons.Rounded.Settings),
+    Settings("Pengaturan", Icons.Rounded.Settings),
 }
 
 @Composable

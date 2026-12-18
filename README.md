@@ -26,6 +26,7 @@ Pemutar musik dan video **offline** yang ringan, minimalis, dan modern. Tanpa lo
 - Tetap berjalan di latar belakang
 
 **Tampilan**
+- Pilihan bahasa: Indonesia, English, atau ikuti bahasa sistem
 - Mode terang dan gelap
 - Warna netral dengan aksen biru lembut
 - Ukuran aplikasi kecil dan hemat memori

@@ -67,7 +67,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -463,7 +462,7 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                     .padding(start = 24.dp)
                     .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(50)),
             ) {
-                Icon(Icons.Rounded.LockOpen, contentDescription = "Buka kunci", tint = Color.White)
+                Icon(Icons.Rounded.LockOpen, contentDescription = tr("Buka kunci"), tint = Color.White)
             }
         }
 
@@ -485,7 +484,7 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { vm.closeVideo() }) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr("Kembali"), tint = Color.White)
                     }
                     Text(
                         text = ui.title,
@@ -510,7 +509,7 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                                 2 -> Icons.Rounded.ScreenLockPortrait
                                 else -> Icons.Rounded.ScreenRotation
                             },
-                            contentDescription = "Mode rotasi layar",
+                            contentDescription = tr("Mode rotasi layar"),
                             tint = Color.White,
                         )
                     }
@@ -525,7 +524,7 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                         panelOpen = true
                         controlsVisible = false
                     }) {
-                        Icon(Icons.Rounded.Tune, contentDescription = "Pengaturan video", tint = Color.White)
+                        Icon(Icons.Rounded.Tune, contentDescription = tr("Pengaturan video"), tint = Color.White)
                     }
                 }
 
@@ -538,13 +537,13 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                     IconButton(onClick = { vm.previousVideo() }, enabled = ui.hasPrevious, modifier = Modifier.size(48.dp)) {
                         Icon(
                             Icons.Rounded.SkipPrevious,
-                            contentDescription = "Video sebelumnya",
+                            contentDescription = tr("Video sebelumnya"),
                             tint = if (ui.hasPrevious) Color.White else Color.White.copy(alpha = 0.35f),
                             modifier = Modifier.size(32.dp),
                         )
                     }
                     IconButton(onClick = { vm.seekBy(-10_000L) }, modifier = Modifier.size(52.dp)) {
-                        Icon(Icons.Rounded.Replay10, contentDescription = "Mundur 10 detik", tint = Color.White, modifier = Modifier.size(36.dp))
+                        Icon(Icons.Rounded.Replay10, contentDescription = tr("Mundur 10 detik"), tint = Color.White, modifier = Modifier.size(36.dp))
                     }
                     IconButton(
                         onClick = { vm.togglePlayPause() },
@@ -560,12 +559,12 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                         )
                     }
                     IconButton(onClick = { vm.seekBy(10_000L) }, modifier = Modifier.size(56.dp)) {
-                        Icon(Icons.Rounded.Forward10, contentDescription = "Maju 10 detik", tint = Color.White, modifier = Modifier.size(36.dp))
+                        Icon(Icons.Rounded.Forward10, contentDescription = tr("Maju 10 detik"), tint = Color.White, modifier = Modifier.size(36.dp))
                     }
                     IconButton(onClick = { vm.next() }, enabled = ui.hasNext, modifier = Modifier.size(48.dp)) {
                         Icon(
                             Icons.Rounded.SkipNext,
-                            contentDescription = "Video berikutnya",
+                            contentDescription = tr("Video berikutnya"),
                             tint = if (ui.hasNext) Color.White else Color.White.copy(alpha = 0.35f),
                             modifier = Modifier.size(32.dp),
                         )
@@ -589,7 +588,7 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                             hint = "Layar dikunci"
                             hintTick++
                         }) {
-                            Icon(Icons.Rounded.Lock, contentDescription = "Kunci layar", tint = Color.White)
+                            Icon(Icons.Rounded.Lock, contentDescription = tr("Kunci layar"), tint = Color.White)
                         }
                     }
                     VideoSeekBar(vm = vm, controller = controller, onSeeking = { seeking = it })
@@ -728,7 +727,7 @@ private fun VideoSettingsPanel(
                         modifier = Modifier.weight(1f),
                     )
                     IconButton(onClick = onClose) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Tutup", tint = MaterialTheme.colorScheme.onSurface)
+                        Icon(Icons.Rounded.Close, contentDescription = tr("Tutup"), tint = MaterialTheme.colorScheme.onSurface)
                     }
                 }
 

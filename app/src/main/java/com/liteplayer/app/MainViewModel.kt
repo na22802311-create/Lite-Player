@@ -86,6 +86,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         settings.themeMode.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.SYSTEM)
     val fadeSeconds: StateFlow<Long> =
         settings.fadeSeconds.stateIn(viewModelScope, SharingStarted.Eagerly, 10L)
+    val language: StateFlow<String> =
+        settings.language.stateIn(viewModelScope, SharingStarted.Eagerly, "system")
     val minSongSeconds: StateFlow<Long> =
         settings.minSongSeconds.stateIn(viewModelScope, SharingStarted.Eagerly, 120L)
     val rememberVideo: StateFlow<Boolean> =
@@ -525,6 +527,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Pengaturan ----------
     fun setThemeMode(mode: String) {
         viewModelScope.launch { settings.setThemeMode(mode) }
+    }
+
+    fun setLanguage(value: String) {
+        viewModelScope.launch { settings.setLanguage(value) }
     }
 
     fun setMinSongSeconds(seconds: Long) {

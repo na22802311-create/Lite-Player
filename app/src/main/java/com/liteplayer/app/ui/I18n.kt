@@ -1,0 +1,256 @@
+package com.liteplayer.app.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidedValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
+import java.util.Locale
+
+/** Kode bahasa pilihan pengguna. */
+object AppLanguage {
+    const val SYSTEM = "system"
+    const val ID = "id"
+    const val EN = "en"
+
+    /** Ubah pilihan pengguna (system/id/en) menjadi bahasa efektif (id/en). */
+    fun resolve(choice: String): String = when (choice) {
+        ID -> ID
+        EN -> EN
+        else -> if (Locale.getDefault().language in setOf("id", "in")) ID else EN
+    }
+}
+
+val LocalLang = staticCompositionLocalOf { AppLanguage.ID }
+
+fun provideLanguage(lang: String): ProvidedValue<String> = LocalLang provides lang
+
+/**
+ * Teks sumber di kode berbahasa Indonesia. Untuk bahasa lain, teks diterjemahkan saat ditampilkan:
+ * pertama dicocokkan persis, lalu lewat pola (angka, nama, dsb).
+ */
+fun translate(text: String, lang: String): String {
+    if (lang == AppLanguage.ID || text.isEmpty()) return text
+    EnglishExact[text]?.let { return it }
+    var out = text
+    for ((regex, replacement) in EnglishPatterns) out = regex.replace(out, replacement)
+    return out
+}
+
+@Composable
+fun tr(text: String): String {
+    val lang = LocalLang.current
+    return remember(text, lang) { translate(text, lang) }
+}
+
+/** Pengganti Text Material3: semua teks UI melewati terjemahan. */
+@Composable
+fun Text(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    fontSize: TextUnit = TextUnit.Unspecified,
+    fontStyle: FontStyle? = null,
+    fontWeight: FontWeight? = null,
+    fontFamily: FontFamily? = null,
+    letterSpacing: TextUnit = TextUnit.Unspecified,
+    textDecoration: TextDecoration? = null,
+    textAlign: TextAlign? = null,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+    overflow: TextOverflow = TextOverflow.Clip,
+    softWrap: Boolean = true,
+    maxLines: Int = Int.MAX_VALUE,
+    minLines: Int = 1,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+    style: TextStyle = LocalTextStyle.current,
+) {
+    androidx.compose.material3.Text(
+        text = tr(text),
+        modifier = modifier,
+        color = color,
+        fontSize = fontSize,
+        fontStyle = fontStyle,
+        fontWeight = fontWeight,
+        fontFamily = fontFamily,
+        letterSpacing = letterSpacing,
+        textDecoration = textDecoration,
+        textAlign = textAlign,
+        lineHeight = lineHeight,
+        overflow = overflow,
+        softWrap = softWrap,
+        maxLines = maxLines,
+        minLines = minLines,
+        onTextLayout = onTextLayout,
+        style = style,
+    )
+}
+
+private val EnglishPatterns: List<Pair<Regex, String>> = listOf(
+    Regex("""Playlist "(.*)" akan dihapus\. File lagu tidak ikut terhapus\.""") to "Playlist \"$1\" will be deleted. Song files are not deleted.",
+    Regex("""Musik memudar perlahan selama (\d+) detik terakhir, lalu pemutaran berhenti\.""") to "Music fades out over the last $1 seconds, then playback stops.",
+    Regex("""(\d+) folder disembunyikan""") to "$1 hidden folders",
+    Regex("""Dijeda · sisa (.+)""") to "Paused · $1 left",
+    Regex("""Berhenti dalam (.+)""") to "Stops in $1",
+    Regex("""Kecerahan (\d+)%""") to "Brightness $1%",
+    Regex("""Antrean · """) to "Queue · ",
+    Regex("""(\d+) lagu\b""") to "$1 songs",
+    Regex("""(\d+) playlist\b""") to "$1 playlists",
+    Regex("""(\d+) menit\b""") to "$1 minutes",
+    Regex("""(\d+) mnt\b""") to "$1 min",
+    Regex("""(\d+) dtk\b""") to "$1 sec",
+    Regex(""" · Lanjut """) to " · Resume ",
+    Regex("""Artis tidak dikenal""") to "Unknown artist",
+    Regex("""Album tidak dikenal""") to "Unknown album",
+    Regex("""Tanpa judul""") to "Untitled",
+)
+
+private val EnglishExact: Map<String, String> = mapOf(
+    // Navigasi
+    "Beranda" to "Home",
+    "Musik" to "Music",
+    "Video" to "Video",
+    "Pengaturan" to "Settings",
+    // Beranda
+    "Lite Player" to "Lite Player",
+    "Musik dan video offline" to "Offline music and video",
+    "Lanjutkan menonton" to "Continue watching",
+    "Baru ditambahkan" to "Recently added",
+    "Putar semua acak" to "Shuffle all",
+    "Lagu" to "Songs",
+    "Belum ada media di perangkat ini. Salin file musik atau video, lalu buka tab Musik atau Video dan muat ulang." to
+        "No media on this device yet. Copy music or video files, then open the Music or Video tab and reload.",
+    // Musik
+    "Folder" to "Folders",
+    "Playlist" to "Playlists",
+    "Favorit" to "Favorites",
+    "Tidak ada lagu" to "No songs",
+    "Salin file musik ke perangkat, lalu muat ulang daftar." to "Copy music files to the device, then reload the list.",
+    "Membaca pustaka musik." to "Reading music library.",
+    "Memuat…" to "Loading…",
+    "Muat ulang" to "Reload",
+    "Belum ada favorit" to "No favorites yet",
+    "Ketuk ikon hati pada lagu untuk menambahkannya ke sini." to "Tap the heart icon on a song to add it here.",
+    "Belum ada folder musik" to "No music folders yet",
+    "Folder yang berisi musik akan muncul di sini." to "Folders that contain music will appear here.",
+    "Folder kosong" to "Empty folder",
+    "Tidak ada musik di folder ini." to "There is no music in this folder.",
+    "Penyimpanan internal" to "Internal storage",
+    "Sembunyikan folder" to "Hide folder",
+    "Opsi folder" to "Folder options",
+    "Opsi" to "Options",
+    "Kelola" to "Manage",
+    "Tampilkan" to "Show",
+    "Folder disembunyikan" to "Hidden folders",
+    "Tidak ada folder yang disembunyikan." to "No hidden folders.",
+    "Tutup" to "Close",
+    "Belum ada playlist" to "No playlists yet",
+    "Buat playlist untuk mengelompokkan lagu favorit Anda." to "Create a playlist to group your favorite songs.",
+    "Playlist kosong" to "Empty playlist",
+    "Tambahkan lagu dari tab Lagu lewat menu ⋮." to "Add songs from the Songs tab using the ⋮ menu.",
+    "Playlist baru" to "New playlist",
+    "Nama playlist" to "Playlist name",
+    "Ganti nama playlist" to "Rename playlist",
+    "Ganti nama" to "Rename",
+    "Hapus playlist" to "Delete playlist",
+    "Hapus playlist?" to "Delete playlist?",
+    "Hapus dari playlist" to "Remove from playlist",
+    "Tambahkan ke playlist" to "Add to playlist",
+    "Tambah ke playlist" to "Add to playlist",
+    "Simpan" to "Save",
+    "Buat" to "Create",
+    "Batal" to "Cancel",
+    "Hapus" to "Delete",
+    "Acak" to "Shuffle",
+    // Sedang diputar
+    "Sedang diputar" to "Now playing",
+    "Antrean lagu" to "Song queue",
+    "Sebelumnya" to "Previous",
+    "Berikutnya" to "Next",
+    "Putar" to "Play",
+    "Jeda" to "Pause",
+    "Ulangi" to "Repeat",
+    // Video
+    "Tidak ada video" to "No videos",
+    "Salin file video ke perangkat, lalu muat ulang daftar." to "Copy video files to the device, then reload the list.",
+    "Membaca pustaka video." to "Reading video library.",
+    "Muat ulang video" to "Reload video",
+    "Kembali" to "Back",
+    "Layar dikunci" to "Screen locked",
+    "Buka kunci" to "Unlock",
+    "Kunci layar" to "Lock screen",
+    "Isi layar penuh" to "Fill screen",
+    "Sesuaikan layar" to "Fit screen",
+    "Rotasi otomatis" to "Auto rotate",
+    "Kunci landscape" to "Lock landscape",
+    "Kunci portrait" to "Lock portrait",
+    "Mode rotasi layar" to "Screen rotation mode",
+    "Pengaturan video" to "Video settings",
+    "Video sebelumnya" to "Previous video",
+    "Video berikutnya" to "Next video",
+    "Mundur 10 detik" to "Rewind 10 seconds",
+    "Maju 10 detik" to "Forward 10 seconds",
+    "Mode pengulangan" to "Repeat mode",
+    "Mati" to "Off",
+    "Semua" to "All",
+    "Satu" to "One",
+    "Ulangi satu" to "Repeat one",
+    "Ulangi semua" to "Repeat all",
+    "Kecerahan" to "Brightness",
+    "Kecepatan" to "Speed",
+    "Normal" to "Normal",
+    "Muat file subtitle…" to "Load subtitle file…",
+    "Matikan subtitle" to "Turn off subtitles",
+    "Nyalakan subtitle" to "Turn on subtitles",
+    "Tidak ada subtitle aktif" to "No active subtitles",
+    // Equalizer & timer
+    "Equalizer" to "Equalizer",
+    "Atur ulang" to "Reset",
+    "Equalizer belum tersedia. Putar lagu terlebih dahulu, atau perangkat ini tidak mendukung equalizer." to
+        "Equalizer is not available. Play a song first, or this device does not support an equalizer.",
+    "Sleep Timer" to "Sleep Timer",
+    "Sleep timer" to "Sleep timer",
+    "Atur manual (menit)" to "Set manually (minutes)",
+    "Mulai" to "Start",
+    "Batalkan" to "Cancel",
+    "Lanjutkan" to "Resume",
+    "Berjalan" to "Running",
+    "Dijeda" to "Paused",
+    "Pemutaran berhenti otomatis saat waktu habis." to "Playback stops automatically when time runs out.",
+    // Pengaturan
+    "Tampilan" to "Appearance",
+    "Bahasa" to "Language",
+    "Sistem" to "System",
+    "Terang" to "Light",
+    "Gelap" to "Dark",
+    "Audio" to "Audio",
+    "Atur frekuensi suara" to "Adjust sound frequencies",
+    "Hentikan pemutaran otomatis" to "Stop playback automatically",
+    "Fade out sebelum timer selesai" to "Fade out before the timer ends",
+    "Durasi minimum lagu di daftar musik (hanya file MP3)" to "Minimum song length in the music list (MP3 files only)",
+    "Ingat posisi terakhir" to "Remember last position",
+    "Lanjutkan video dari posisi terakhir ditonton" to "Resume videos from where you left off",
+    "Hapus riwayat posisi video" to "Clear video position history",
+    "Hapus riwayat posisi?" to "Clear position history?",
+    "Semua video akan diputar dari awal." to "All videos will play from the start.",
+    "Tentang" to "About",
+    "Pemutar musik dan video offline yang ringan. Tanpa login, tanpa iklan, tanpa pengumpulan data." to
+        "A lightweight offline music and video player. No login, no ads, no data collection.",
+    // Izin
+    "Izinkan akses media" to "Allow media access",
+    "Lite Player membaca musik dan video di perangkat Anda secara offline. Tidak ada data yang dikirim ke mana pun." to
+        "Lite Player reads the music and video on your device offline. No data is sent anywhere.",
+    "Berikan izin" to "Grant permission",
+    "Buka pengaturan aplikasi" to "Open app settings",
+)

@@ -14,7 +14,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,7 +65,7 @@ fun MiniPlayer(ui: PlayerUi, vm: MainViewModel, onOpen: () -> Unit) {
                 )
             }
             IconButton(onClick = { vm.next() }, enabled = ui.hasNext) {
-                Icon(Icons.Rounded.SkipNext, contentDescription = "Berikutnya")
+                Icon(Icons.Rounded.SkipNext, contentDescription = tr("Berikutnya"))
             }
         }
     }

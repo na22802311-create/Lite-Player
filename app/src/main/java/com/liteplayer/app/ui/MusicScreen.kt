@@ -34,7 +34,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -184,7 +183,7 @@ private fun SongsTab(
                     Text("Acak", modifier = Modifier.padding(start = 6.dp))
                 }
                 IconButton(onClick = { vm.refreshLibrary() }) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Muat ulang")
+                    Icon(Icons.Rounded.Refresh, contentDescription = tr("Muat ulang"))
                 }
             }
         },
@@ -261,13 +260,13 @@ private fun TrackActions(
         IconButton(onClick = onToggleFavorite) {
             Icon(
                 if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                contentDescription = "Favorit",
+                contentDescription = tr("Favorit"),
                 tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Box {
             IconButton(onClick = { menu = true }) {
-                Icon(Icons.Rounded.MoreVert, contentDescription = "Opsi", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Rounded.MoreVert, contentDescription = tr("Opsi"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
@@ -394,7 +393,7 @@ private fun PlaylistDetail(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr("Kembali"))
                     }
                     Text(
                         playlist.name,
@@ -403,10 +402,10 @@ private fun PlaylistDetail(
                         maxLines = 1,
                     )
                     IconButton(onClick = { renaming = true }) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "Ganti nama")
+                        Icon(Icons.Rounded.Edit, contentDescription = tr("Ganti nama"))
                     }
                     IconButton(onClick = { deleting = true }) {
-                        Icon(Icons.Rounded.Delete, contentDescription = "Hapus playlist")
+                        Icon(Icons.Rounded.Delete, contentDescription = tr("Hapus playlist"))
                     }
                 }
                 Row(
@@ -522,7 +521,7 @@ private fun FoldersTab(
                         }
                         Box {
                             IconButton(onClick = { menu = true }) {
-                                Icon(Icons.Rounded.MoreVert, contentDescription = "Opsi folder", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(Icons.Rounded.MoreVert, contentDescription = tr("Opsi folder"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(
@@ -595,7 +594,7 @@ private fun FolderDetail(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr("Kembali"))
                     }
                     Text(
                         folderTitle(folder),
