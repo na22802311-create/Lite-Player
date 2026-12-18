@@ -200,6 +200,8 @@ private val EnglishExact: Map<String, String> = mapOf(
     "Video sebelumnya" to "Previous video",
     "Video berikutnya" to "Next video",
     "Mundur 10 detik" to "Rewind 10 seconds",
+    "Video tidak bisa diputar di perangkat ini. Kemungkinan kodek video tidak didukung." to
+        "This video can't be played on this device. The video codec may not be supported.",
     "Maju 10 detik" to "Forward 10 seconds",
     "Mode pengulangan" to "Repeat mode",
     "Mati" to "Off",

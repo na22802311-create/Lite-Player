@@ -428,6 +428,32 @@ fun VideoPlayerScreen(vm: MainViewModel) {
         }
         if (showTimer) SleepTimerSheet(fadeSeconds = fade, onDismiss = { showTimer = false })
 
+        val playbackError by vm.playbackError.collectAsStateWithLifecycle()
+        playbackError?.let { detail ->
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 32.dp)
+                    .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(16.dp))
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    "Video tidak bisa diputar di perangkat ini. Kemungkinan kodek video tidak didukung.",
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                Text(
+                    detail,
+                    color = Color.White.copy(alpha = 0.6f),
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+
         AnimatedVisibility(
             visible = boosting,
             enter = fadeIn(),

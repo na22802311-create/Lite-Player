@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -139,14 +140,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _videoScreenOpen = MutableStateFlow(false)
     val videoScreenOpen: StateFlow<Boolean> = _videoScreenOpen.asStateFlow()
 
+    private val _playbackError = MutableStateFlow<String?>(null)
+    /** Pesan error pemutaran (mis. kodek tidak didukung); null jika tidak ada. */
+    val playbackError: StateFlow<String?> = _playbackError.asStateFlow()
+
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             if (events.contains(Player.EVENT_TIMELINE_CHANGED)) refreshQueue()
+            if (player.isPlaying) _playbackError.value = null
             refreshPlayerState()
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            val detail = error.cause?.message ?: error.message.orEmpty()
+            _playbackError.value = "${error.errorCodeName}: $detail".take(220)
         }
 
         /** Pindah ke video lain (Next/Previous/auto-next): lanjutkan dari posisi terakhir jika sudah pernah ditonton. */
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            _playbackError.value = null
             if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
                 reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
             ) return
@@ -328,7 +340,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun togglePlayPause() {
         val c = _controller.value ?: return
-        if (c.isPlaying) c.pause() else c.play()
+        if (c.isPlaying) {
+            c.pause()
+        } else {
+            if (c.playbackState == Player.STATE_IDLE) c.prepare()
+            c.play()
+        }
     }
 
     fun next() {
