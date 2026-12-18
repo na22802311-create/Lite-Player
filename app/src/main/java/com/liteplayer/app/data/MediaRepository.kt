@@ -17,7 +17,7 @@ private val ExcludedFolders = listOf(
 )
 
 /** Lagu lebih pendek dari ini (detik) dianggap bukan musik, mis. efek suara. */
-private const val MIN_SONG_MS = 30_000L
+private const val MIN_SONG_MS = 110_000L // 1:50
 
 /** Membaca file audio dan video perangkat lewat MediaStore. */
 class MediaRepository(private val context: Context) {
