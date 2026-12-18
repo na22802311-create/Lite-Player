@@ -1,126 +1,40 @@
 # Lite Player
 
-Pemutar musik dan video offline untuk Android: minimalis, ringan, tanpa login, tanpa iklan.
-Dibuat dengan Kotlin, Jetpack Compose, dan AndroidX Media3 ExoPlayer.
+Pemutar musik dan video **offline** yang ringan, minimalis, dan modern. Tanpa login, tanpa iklan, tanpa internet. Dibuat dengan Kotlin dan Jetpack Compose.
 
 ## Fitur
 
-**Musik** — MP3, WAV, FLAC, AAC, M4A, OGG, dan format lain yang didukung perangkat.
-Play/Pause, Next/Previous, Shuffle, Repeat (mati / semua / satu), Playlist, Favorit, Equalizer
-(jika didukung perangkat), kontrol lewat notifikasi, pemutaran di background, album art dan info lagu.
+**Musik**
+- Pemutaran di latar belakang dengan kontrol di notifikasi dan layar kunci
+- Daftar lagu, folder, playlist, dan favorit
+- Antrean lagu, acak, dan ulangi
+- Cover album dan info lagu
+- Equalizer
+- Sembunyikan folder yang bukan musik
+- Batas durasi minimum lagu yang bisa diatur
 
-**Video** — MP4, MKV, AVI, MOV, WEBM, 3GP, dan format lain yang didukung decoder perangkat.
-Fullscreen, gesture geser vertikal (kiri = kecerahan, kanan = volume), ketuk dua kali untuk maju/mundur
-10 detik, kecepatan 0.5x–2x, ingat posisi terakhir, subtitle (.srt/.vtt/.ass), rotasi layar.
+**Video**
+- Layar penuh dengan gestur: geser untuk kecerahan dan volume, ketuk dua kali untuk maju atau mundur 10 detik, tahan layar untuk 2x
+- Kecepatan putar, subtitle, rotasi layar otomatis, dan kunci layar
+- Melanjutkan dari posisi terakhir
+- Otomatis lanjut ke video berikutnya di folder yang sama
+- Bisa menjadi pemutar default saat membuka file dari pengelola file
 
-**Sleep Timer** — preset 5/10/15/30/45/60 menit atau input manual, hitung mundur real-time,
-Start/Pause/Cancel, fade out musik sebelum berhenti, playback berhenti otomatis saat waktu habis.
-Waktu dihitung dengan `elapsedRealtime`, dan timer hidup di dalam `PlaybackService` (foreground
-service) sehingga tetap berjalan saat aplikasi di background selama pemutaran aktif.
+**Sleep Timer**
+- Pilihan 5, 10, 15, 30, 45, 60 menit atau waktu sendiri
+- Hitung mundur langsung, fade out musik, jeda, dan batal
+- Tetap berjalan di latar belakang
 
-**Tampilan** — Light/Dark/Sistem, warna netral dengan aksen biru lembut, navigasi bawah
-Home · Music · Video · Settings.
+**Tampilan**
+- Mode terang dan gelap
+- Warna netral dengan aksen biru lembut
+- Ukuran aplikasi kecil dan hemat memori
 
-**Pemutar default** — Lite Player terdaftar untuk membuka file audio dan video dari aplikasi lain
-(file manager, browser, WhatsApp, dll). Ketuk sebuah file, pilih **Lite Player**, lalu **Selalu** untuk
-menjadikannya default. Jika ingin mengganti default: Pengaturan Android → Aplikasi → Aplikasi default →
-atau Info aplikasi pemutar lama → *Hapus default*.
+## Format yang didukung
 
-## Kompatibilitas
+- Musik: MP3
+- Video: MP4, MKV, AVI, MOV, WEBM, 3GP
 
-- minSdk 26 (Android 8.0), targetSdk / compileSdk 35.
-- Izin media sesuai versi: `READ_MEDIA_AUDIO` + `READ_MEDIA_VIDEO` + `POST_NOTIFICATIONS` (Android 13+),
-  `READ_EXTERNAL_STORAGE` (Android 12 ke bawah).
-- Tidak ada permission internet. Semua fitur bekerja offline.
+## Dukungan Android
 
-## Struktur proyek
-
-```
-LitePlayer/
-├── app/src/main/
-│   ├── java/com/liteplayer/app/
-│   │   ├── MainActivity.kt, MainViewModel.kt, LiteApp.kt
-│   │   ├── data/       MediaStore, DataStore, model
-│   │   ├── playback/   PlaybackService, SleepTimer, Equalizer
-│   │   └── ui/         layar Compose dan tema
-│   ├── res/
-│   └── AndroidManifest.xml
-├── gradle/             version catalog + wrapper properties
-├── .github/workflows/android-build.yml
-├── build.gradle.kts, settings.gradle.kts, gradle.properties
-└── README.md, .gitignore
-```
-
-## Menjalankan di komputer
-
-Syarat: Android Studio terbaru (Ladybug atau lebih baru) dan JDK 17.
-
-1. Buka folder proyek di Android Studio, tunggu Gradle sync selesai.
-2. Colok perangkat Android (USB debugging aktif) atau jalankan emulator, lalu klik **Run**.
-
-Lewat terminal (dengan Gradle 8.10+ terpasang, atau `./gradlew` jika Anda membuat wrapper):
-
-```bash
-gradle assembleDebug
-# hasil: app/build/outputs/apk/debug/app-debug.apk
-```
-
-Untuk membuat file wrapper (`gradlew`, `gradle-wrapper.jar`) sekali saja, lalu commit:
-
-```bash
-gradle wrapper --gradle-version 8.10.2
-```
-
-## Menghubungkan ke GitHub
-
-```bash
-cd LitePlayer
-git init -b main
-git add .
-git commit -m "Initial commit: Lite Player"
-git remote add origin https://github.com/na22802311-create/Lite-Player.git
-git push -u origin main
-```
-
-Push ke `main` otomatis memicu workflow **Android Build**.
-
-## Mengunduh APK hasil build
-
-1. Buka repository di GitHub → tab **Actions** → pilih run **Android Build** terbaru.
-2. Gulir ke bagian **Artifacts**, unduh **LitePlayer-debug-apk** (zip), ekstrak.
-3. Salin `app-debug.apk` ke ponsel, buka, dan izinkan "Install dari sumber ini" jika diminta.
-
-Workflow juga bisa dijalankan manual: Actions → Android Build → **Run workflow**.
-
-## Release bertanda tangan (GitHub Secrets)
-
-1. Buat keystore (simpan baik-baik, jangan di-commit):
-
-   ```bash
-   keytool -genkeypair -v -keystore release.jks -alias liteplayer \
-     -keyalg RSA -keysize 2048 -validity 10000
-   base64 -w0 release.jks > release.jks.b64     # macOS: base64 -i release.jks
-   ```
-
-2. Di GitHub: **Settings → Secrets and variables → Actions → New repository secret**:
-
-   | Secret | Isi |
-   |---|---|
-   | `KEYSTORE_BASE64` | isi file `release.jks.b64` |
-   | `KEYSTORE_PASSWORD` | password keystore |
-   | `KEY_ALIAS` | `liteplayer` (alias yang Anda pilih) |
-   | `KEY_PASSWORD` | password key |
-
-3. Setiap push ke `main` membangun **LitePlayer-release-apk** memakai keystore dari secrets tersebut.
-
-Build lokal bertanda tangan: buat `keystore.properties` di root (sudah di `.gitignore`) berisi
-`storeFile`, `storePassword`, `keyAlias`, `keyPassword`.
-Tanpa signing config, `assembleRelease` menghasilkan APK **unsigned** yang tidak bisa dipasang.
-
-## Catatan teknis
-
-- Satu `ExoPlayer` di `PlaybackService` melayani musik dan video; UI terhubung lewat `MediaController`.
-- Tanpa Hilt/Room agar ukuran APK kecil. Playlist, favorit, dan posisi video disimpan di DataStore.
-- Cache gambar dibatasi 1/16 dari heap; release build memakai R8 dan shrink resources.
-- Notifikasi pemutaran memakai `DefaultMediaNotificationProvider` bawaan Media3.
-- Fade out hanya untuk audio; video langsung dihentikan saat timer habis.
+Android **8.0 (Oreo) ke atas** (API 26+). Dioptimalkan untuk Android 15.
