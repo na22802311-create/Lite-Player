@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -99,6 +100,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = refreshPlayerState()
+
+        /** Pindah ke video lain (Next/Previous/auto-next): lanjutkan dari posisi terakhir jika sudah pernah ditonton. */
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+                reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+            ) return
+            val id = MediaItems.videoId(mediaItem) ?: return
+            if (!rememberVideo.value) return
+            val saved = videoPositions.value[id] ?: return
+            val duration = _videos.value.firstOrNull { it.id == id }?.durationMs ?: 0L
+            if (saved > 2_000L && (duration <= 0L || saved < duration - 3_000L)) {
+                _controller.value?.seekTo(saved)
+            }
+        }
     }
 
     init {
@@ -247,6 +262,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun next() {
+        persistVideoPosition() // simpan progres video yang ditinggalkan
         _controller.value?.seekToNextMediaItem()
     }
 
@@ -381,6 +397,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun previousVideo() {
+        persistVideoPosition()
         _controller.value?.seekToPreviousMediaItem()
     }
 
