@@ -31,12 +31,14 @@ import com.liteplayer.app.BuildConfig
 import com.liteplayer.app.MainViewModel
 import com.liteplayer.app.data.ThemeMode
 
+private val MinSongOptions = listOf(0L to "Semua", 10L to "10 dtk", 30L to "30 dtk", 60L to "1 mnt", 120L to "2 mnt")
 private val FadeOptions = listOf(0L to "Mati", 5L to "5 dtk", 10L to "10 dtk", 20L to "20 dtk", 30L to "30 dtk")
 
 @Composable
 fun SettingsScreen(vm: MainViewModel, onOpenSleepTimer: () -> Unit, onOpenEqualizer: () -> Unit) {
     val theme by vm.themeMode.collectAsStateWithLifecycle()
     val fade by vm.fadeSeconds.collectAsStateWithLifecycle()
+    val minSong by vm.minSongSeconds.collectAsStateWithLifecycle()
     val rememberPos by vm.rememberVideo.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
 
@@ -70,6 +72,25 @@ fun SettingsScreen(vm: MainViewModel, onOpenSleepTimer: () -> Unit, onOpenEquali
         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp, horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
         SectionHeader("Audio")
+        Text(
+            "Durasi minimum lagu di daftar musik (hanya file MP3)",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            MinSongOptions.forEach { (seconds, label) ->
+                FilterChip(
+                    selected = minSong == seconds,
+                    onClick = { vm.setMinSongSeconds(seconds) },
+                    label = { Text(label) },
+                )
+            }
+        }
         ActionRow(Icons.Rounded.Equalizer, "Equalizer", "Atur frekuensi suara", onOpenEqualizer)
         ActionRow(Icons.Rounded.Bedtime, "Sleep Timer", "Hentikan pemutaran otomatis", onOpenSleepTimer)
         Text(

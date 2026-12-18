@@ -31,6 +31,7 @@ class SettingsStore(private val context: Context) {
         val THEME = stringPreferencesKey("theme_mode")
         val FADE_SECONDS = longPreferencesKey("fade_seconds")
         val REMEMBER_VIDEO = booleanPreferencesKey("remember_video_position")
+        val MIN_SONG_SECONDS = longPreferencesKey("min_song_seconds")
         val FAVORITES = stringSetPreferencesKey("favorites")
         val HIDDEN_FOLDERS = stringSetPreferencesKey("hidden_folders")
         val PLAYLISTS = stringPreferencesKey("playlists_json")
@@ -50,6 +51,10 @@ class SettingsStore(private val context: Context) {
 
     val rememberVideoPosition: Flow<Boolean> = ds.data.map { it[REMEMBER_VIDEO] ?: true }
     suspend fun setRememberVideoPosition(value: Boolean) = ds.edit { it[REMEMBER_VIDEO] = value }
+
+    /** Lagu lebih pendek dari ini (detik) tidak ditampilkan. 0 = tampilkan semua. */
+    val minSongSeconds: Flow<Long> = ds.data.map { it[MIN_SONG_SECONDS] ?: 10L }
+    suspend fun setMinSongSeconds(value: Long) = ds.edit { it[MIN_SONG_SECONDS] = value }
 
     // ---------- Favorit ----------
 

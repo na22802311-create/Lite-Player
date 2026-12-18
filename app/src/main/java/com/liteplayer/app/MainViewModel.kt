@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -85,6 +86,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         settings.themeMode.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.SYSTEM)
     val fadeSeconds: StateFlow<Long> =
         settings.fadeSeconds.stateIn(viewModelScope, SharingStarted.Eagerly, 10L)
+    val minSongSeconds: StateFlow<Long> =
+        settings.minSongSeconds.stateIn(viewModelScope, SharingStarted.Eagerly, 10L)
     val rememberVideo: StateFlow<Boolean> =
         settings.rememberVideoPosition.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val favorites: StateFlow<Set<Long>> =
@@ -210,7 +213,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshLibrary() {
         viewModelScope.launch {
             _loading.value = true
-            _tracks.value = repository.loadTracks()
+            _tracks.value = repository.loadTracks(settings.minSongSeconds.first() * 1000L)
             // Urutan alami (episode 2 sebelum episode 10) agar tombol Next berurutan.
             _videos.value = repository.loadVideos().sortedWith { a, b -> naturalCompare(a.title, b.title) }
             _loading.value = false
@@ -258,7 +261,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val rawName = rawDisplayNameOf(uri)
                 val size = externalSizeOf(uri)
                 val library = _tracks.value.ifEmpty {
-                    repository.loadTracks().also { _tracks.value = it }
+                    repository.loadTracks(settings.minSongSeconds.first() * 1000L).also { _tracks.value = it }
                 }
                 val matches = library.filter { it.fileName.equals(rawName, ignoreCase = true) }
                 val match = matches.firstOrNull { size > 0L && it.sizeBytes == size } ?: matches.singleOrNull()
@@ -522,6 +525,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Pengaturan ----------
     fun setThemeMode(mode: String) {
         viewModelScope.launch { settings.setThemeMode(mode) }
+    }
+
+    fun setMinSongSeconds(seconds: Long) {
+        viewModelScope.launch {
+            settings.setMinSongSeconds(seconds)
+            refreshLibrary()
+        }
     }
 
     fun setFadeSeconds(seconds: Long) {

@@ -20,7 +20,7 @@ private val ExcludedFolders = listOf(
 /** Membaca file audio dan video perangkat lewat MediaStore. */
 class MediaRepository(private val context: Context) {
 
-    suspend fun loadTracks(): List<Track> = withContext(Dispatchers.IO) {
+    suspend fun loadTracks(minDurationMs: Long = 0L): List<Track> = withContext(Dispatchers.IO) {
         val collection = if (Build.VERSION.SDK_INT >= 29) {
             MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
         } else {
@@ -49,6 +49,8 @@ class MediaRepository(private val context: Context) {
         val selection = "(${MediaStore.Audio.Media.IS_RINGTONE} IS NULL OR ${MediaStore.Audio.Media.IS_RINGTONE} = 0) AND " +
             "(${MediaStore.Audio.Media.IS_ALARM} IS NULL OR ${MediaStore.Audio.Media.IS_ALARM} = 0) AND " +
             "(${MediaStore.Audio.Media.IS_NOTIFICATION} IS NULL OR ${MediaStore.Audio.Media.IS_NOTIFICATION} = 0) AND " +
+            "${MediaStore.Audio.Media.DURATION} >= $minDurationMs AND " +
+            "(${MediaStore.Audio.Media.MIME_TYPE} = 'audio/mpeg' OR ${MediaStore.Audio.Media.MIME_TYPE} IS NULL) AND " +
             "($extClause) AND ($pathClause)"
         val selectionArgs = (MusicExtensions.map { "%.$it" } + ExcludedFolders.map { "%$it%" }).toTypedArray()
         val order = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
