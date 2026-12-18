@@ -61,7 +61,18 @@ class PlaybackService : MediaSessionService() {
         SleepTimer.attach(exo)
         scope.launch { settings.fadeSeconds.collect { SleepTimer.setFadeSeconds(it) } }
 
-        session = MediaSession.Builder(this, exo).setCallback(SessionCallback()).build()
+        // Ketuk notifikasi / kartu layar kunci → buka aplikasi.
+        val openApp = android.app.PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, com.liteplayer.app.MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        session = MediaSession.Builder(this, exo)
+            .setCallback(SessionCallback())
+            .setSessionActivity(openApp)
+            .build()
 
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().also {
