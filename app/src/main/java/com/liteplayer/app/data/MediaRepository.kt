@@ -8,7 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Ekstensi musik yang umum dipakai. */
-private val MusicExtensions = listOf("mp3", "flac", "wav", "aac", "m4a", "ogg", "oga", "opus", "wma")
+private val MusicExtensions = listOf("mp3")
 
 /** Folder yang berisi audio non-musik: voice note, rekaman, nada dering, data aplikasi/game. */
 private val ExcludedFolders = listOf(
@@ -16,8 +16,6 @@ private val ExcludedFolders = listOf(
     "Notifications", "Alarms", "Android/data", "Android/media", "Sounds",
 )
 
-/** Lagu lebih pendek dari ini (detik) dianggap bukan musik, mis. efek suara. */
-private const val MIN_SONG_MS = 110_000L // 1:50
 
 /** Membaca file audio dan video perangkat lewat MediaStore. */
 class MediaRepository(private val context: Context) {
@@ -51,7 +49,6 @@ class MediaRepository(private val context: Context) {
         val selection = "(${MediaStore.Audio.Media.IS_RINGTONE} IS NULL OR ${MediaStore.Audio.Media.IS_RINGTONE} = 0) AND " +
             "(${MediaStore.Audio.Media.IS_ALARM} IS NULL OR ${MediaStore.Audio.Media.IS_ALARM} = 0) AND " +
             "(${MediaStore.Audio.Media.IS_NOTIFICATION} IS NULL OR ${MediaStore.Audio.Media.IS_NOTIFICATION} = 0) AND " +
-            "${MediaStore.Audio.Media.DURATION} >= $MIN_SONG_MS AND " +
             "($extClause) AND ($pathClause)"
         val selectionArgs = (MusicExtensions.map { "%.$it" } + ExcludedFolders.map { "%$it%" }).toTypedArray()
         val order = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
