@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
@@ -49,6 +50,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +78,7 @@ fun NowPlayingScreen(
     val playlists by vm.playlists.collectAsStateWithLifecycle()
 
     var showAddToPlaylist by remember { mutableStateOf(false) }
+    var showQueue by rememberSaveable { mutableStateOf(false) }
 
     val trackId: Long? = ui.mediaId
         ?.takeIf { it.startsWith(MediaItems.PREFIX_AUDIO) }
@@ -244,8 +247,16 @@ fun NowPlayingScreen(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                IconButton(onClick = { showQueue = !showQueue }) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.QueueMusic,
+                        contentDescription = "Antrean lagu",
+                        tint = if (showQueue) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            QueueList(vm = vm, currentIndex = ui.currentIndex)
+            if (showQueue) QueueList(vm = vm, currentIndex = ui.currentIndex)
             Spacer(Modifier.height(24.dp))
         }
     }
