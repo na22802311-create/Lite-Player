@@ -25,8 +25,12 @@ android {
         applicationId = "com.liteplayer.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        // Versi diisi dari tag rilis (mis. v1.2.0) lewat APP_VERSION_NAME. versionCode = major*10000 + minor*100 + patch,
+        // sehingga versi yang lebih baru selalu bisa menimpa yang lama.
+        val verName = System.getenv("APP_VERSION_NAME")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "1.0.0"
+        val verParts = verName.split('.').map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
+        versionCode = verParts.getOrElse(0) { 0 } * 10000 + verParts.getOrElse(1) { 0 } * 100 + verParts.getOrElse(2) { 0 }
+        versionName = verName
         resourceConfigurations += listOf("en", "id")
     }
 

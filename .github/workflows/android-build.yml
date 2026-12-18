@@ -3,10 +3,11 @@ name: Android Build
 on:
   push:
     branches: [ main ]
+    tags: [ "v*" ]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-build-${{ github.ref }}
@@ -49,6 +50,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Tentukan versi
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "APP_VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          fi
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -72,6 +79,9 @@ jobs:
             echo "key_alias=$KEY_ALIAS" >> "$GITHUB_OUTPUT"
             echo "key_pass=$KEY_PASSWORD" >> "$GITHUB_OUTPUT"
             echo "Memakai keystore dari GitHub Secrets."
+          elif [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "::error::Rilis resmi butuh secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD."
+            exit 1
           else
             keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" \
               -storepass liteplayer -keypass liteplayer -alias liteplayer \
@@ -98,6 +108,15 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publikasikan GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/*.apk "LitePlayer-${GITHUB_REF_NAME}.apk"
+          gh release create "$GITHUB_REF_NAME" "LitePlayer-${GITHUB_REF_NAME}.apk" \
+            --title "Lite Player ${GITHUB_REF_NAME}" --generate-notes
 
       - name: Hapus keystore
         if: always()
