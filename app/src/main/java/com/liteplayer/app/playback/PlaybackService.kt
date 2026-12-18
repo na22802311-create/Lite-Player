@@ -6,7 +6,9 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.DefaultMediaNotificationProvider
@@ -31,13 +33,22 @@ class PlaybackService : MediaSessionService() {
 
     private var session: MediaSession? = null
     private var player: ExoPlayer? = null
+    @Volatile private var preferSoftwareDecoder = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
         super.onCreate()
         val settings = (application as LiteApp).settings
 
-        val renderers = DefaultRenderersFactory(this).setEnableDecoderFallback(true)
+        // Dekoder hardware kadang gagal di tengah pemutaran (mis. OMX.qcom.video.decoder.avc).
+        // Saat itu terjadi, dekoder software diprioritaskan dan video dicoba lagi dari posisi yang sama.
+        val selector = MediaCodecSelector { mimeType, secure, tunneling ->
+            val all = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
+            if (preferSoftwareDecoder) all.sortedBy { if (it.softwareOnly) 0 else 1 } else all
+        }
+        val renderers = DefaultRenderersFactory(this)
+            .setEnableDecoderFallback(true)
+            .setMediaCodecSelector(selector)
         val exo = ExoPlayer.Builder(this, renderers)
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -52,6 +63,20 @@ class PlaybackService : MediaSessionService() {
         player = exo
 
         exo.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                val codecFailure = error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+                if (codecFailure && !preferSoftwareDecoder) {
+                    preferSoftwareDecoder = true
+                    exo.prepare()
+                    exo.play()
+                }
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                preferSoftwareDecoder = false // video berikutnya mulai lagi dengan hardware
+            }
+
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 attachEqualizer(audioSessionId)
             }
