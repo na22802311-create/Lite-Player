@@ -13,6 +13,9 @@ data class Track(
     val dateAdded: Long,
     /** Folder relatif tempat file berada, mis. "Music/arap". Kosong = root penyimpanan. */
     val folder: String = "",
+    /** Nama file lengkap dengan ekstensi, dipakai untuk mencocokkan file yang dibuka dari aplikasi lain. */
+    val fileName: String = "",
+    val sizeBytes: Long = 0L,
 )
 
 data class VideoItem(

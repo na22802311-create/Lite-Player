@@ -238,11 +238,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         } else {
-            val track = Track(id, uri, name, "", "", 0L, 0L, 0L)
-            playTracks(listOf(track), 0)
-            _requestNowPlaying.value = true
+            viewModelScope.launch {
+                // Cari lagu ini di pustaka; semua lagu di folder yang sama menjadi antrean.
+                val rawName = rawDisplayNameOf(uri)
+                val size = externalSizeOf(uri)
+                val library = _tracks.value.ifEmpty {
+                    repository.loadTracks().also { _tracks.value = it }
+                }
+                val matches = library.filter { it.fileName.equals(rawName, ignoreCase = true) }
+                val match = matches.firstOrNull { size > 0L && it.sizeBytes == size } ?: matches.singleOrNull()
+                if (match != null) {
+                    val queue = library.filter { it.folder == match.folder }
+                        .sortedWith { a, b -> naturalCompare(a.fileName, b.fileName) }
+                    playTracks(queue, queue.indexOfFirst { it.id == match.id }.coerceAtLeast(0))
+                } else {
+                    playTracks(listOf(Track(id, uri, name, "", "", 0L, 0L, 0L)), 0)
+                }
+                _requestNowPlaying.value = true
+            }
         }
     }
+
+    private fun rawDisplayNameOf(uri: Uri): String = try {
+        getApplication<Application>().contentResolver
+            .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+    } catch (_: Exception) {
+        null
+    } ?: uri.lastPathSegment.orEmpty().substringAfterLast('/')
 
     private fun externalSizeOf(uri: Uri): Long = try {
         getApplication<Application>().contentResolver

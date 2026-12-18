@@ -38,6 +38,8 @@ class MediaRepository(private val context: Context) {
             MediaStore.Audio.Media.ALBUM_ID,
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.DATE_ADDED,
+            MediaStore.Audio.Media.DISPLAY_NAME,
+            MediaStore.Audio.Media.SIZE,
             pathColumn,
         )
         // Semua folder dan subfolder ikut terbaca (MediaStore bersifat rekursif), tetapi hanya format musik
@@ -45,9 +47,10 @@ class MediaRepository(private val context: Context) {
         val extClause = MusicExtensions.joinToString(" OR ") { "${MediaStore.Audio.Media.DISPLAY_NAME} LIKE ?" }
         // IS NULL: file di root penyimpanan bisa tidak punya path; jangan ikut tersaring.
         val pathClause = ExcludedFolders.joinToString(" AND ") { "($pathColumn IS NULL OR $pathColumn NOT LIKE ?)" }
-        val selection = "${MediaStore.Audio.Media.IS_RINGTONE} = 0 AND " +
-            "${MediaStore.Audio.Media.IS_ALARM} = 0 AND " +
-            "${MediaStore.Audio.Media.IS_NOTIFICATION} = 0 AND " +
+        // Kolom flag bisa NULL pada file yang belum selesai dipindai; NULL dianggap bukan nada dering/alarm.
+        val selection = "(${MediaStore.Audio.Media.IS_RINGTONE} IS NULL OR ${MediaStore.Audio.Media.IS_RINGTONE} = 0) AND " +
+            "(${MediaStore.Audio.Media.IS_ALARM} IS NULL OR ${MediaStore.Audio.Media.IS_ALARM} = 0) AND " +
+            "(${MediaStore.Audio.Media.IS_NOTIFICATION} IS NULL OR ${MediaStore.Audio.Media.IS_NOTIFICATION} = 0) AND " +
             "${MediaStore.Audio.Media.DURATION} >= $MIN_SONG_MS AND " +
             "($extClause) AND ($pathClause)"
         val selectionArgs = (MusicExtensions.map { "%.$it" } + ExcludedFolders.map { "%$it%" }).toTypedArray()
@@ -64,6 +67,8 @@ class MediaRepository(private val context: Context) {
                 val durCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
                 val dateCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
                 val pathCol = c.getColumnIndexOrThrow(pathColumn)
+                val nameCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+                val sizeCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
                 while (c.moveToNext()) {
                     val id = c.getLong(idCol)
                     val rawPath = c.getString(pathCol).orEmpty()
@@ -82,6 +87,8 @@ class MediaRepository(private val context: Context) {
                         durationMs = c.getLong(durCol),
                         dateAdded = c.getLong(dateCol),
                         folder = folder,
+                        fileName = c.getString(nameCol).orEmpty(),
+                        sizeBytes = c.getLong(sizeCol),
                     )
                 }
             }
