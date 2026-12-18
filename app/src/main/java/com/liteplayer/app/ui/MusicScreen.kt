@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreVert
@@ -50,7 +51,7 @@ import com.liteplayer.app.data.Playlist
 import com.liteplayer.app.data.Track
 import com.liteplayer.app.playback.MediaItems
 
-private val TabTitles = listOf("Lagu", "Playlist", "Favorit")
+private val TabTitles = listOf("Lagu", "Folder", "Playlist", "Favorit")
 
 @Composable
 fun MusicScreen(vm: MainViewModel) {
@@ -69,8 +70,12 @@ private fun MusicContent(vm: MainViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var openPlaylistId by rememberSaveable { mutableStateOf<String?>(null) }
     val openPlaylist = playlists.firstOrNull { it.id == openPlaylistId }
+    var openFolderKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val openFolder = openFolderKey
 
-    BackHandler(enabled = openPlaylist != null) { openPlaylistId = null }
+    BackHandler(enabled = openPlaylist != null || openFolder != null) {
+        if (openFolder != null) openFolderKey = null else openPlaylistId = null
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
@@ -89,6 +94,7 @@ private fun MusicContent(vm: MainViewModel) {
                     onClick = {
                         tab = index
                         openPlaylistId = null
+                        openFolderKey = null
                     },
                     text = { Text(title) },
                 )
@@ -97,7 +103,17 @@ private fun MusicContent(vm: MainViewModel) {
 
         when {
             tab == 0 -> SongsTab(vm, tracks, favorites, playlists, ui.mediaId)
-            tab == 1 && openPlaylist != null -> PlaylistDetail(
+            tab == 1 && openFolder != null -> FolderDetail(
+                vm = vm,
+                folder = openFolder,
+                tracks = tracks,
+                favorites = favorites,
+                playlists = playlists,
+                currentMediaId = ui.mediaId,
+                onBack = { openFolderKey = null },
+            )
+            tab == 1 -> FoldersTab(tracks, onOpen = { openFolderKey = it })
+            tab == 2 && openPlaylist != null -> PlaylistDetail(
                 vm = vm,
                 playlist = openPlaylist,
                 tracks = tracks,
@@ -106,7 +122,7 @@ private fun MusicContent(vm: MainViewModel) {
                 currentMediaId = ui.mediaId,
                 onBack = { openPlaylistId = null },
             )
-            tab == 1 -> PlaylistsTab(vm, playlists, onOpen = { openPlaylistId = it.id })
+            tab == 2 -> PlaylistsTab(vm, playlists, onOpen = { openPlaylistId = it.id })
             else -> {
                 val favTracks = tracks.filter { it.id in favorites }
                 TrackList(
@@ -429,4 +445,105 @@ private fun PlaylistDetail(
             onDismiss = { deleting = false },
         )
     }
+}
+
+private fun folderTitle(folder: String): String =
+    if (folder.isBlank()) "Penyimpanan internal" else folder.trim('/').substringAfterLast('/')
+
+/** Daftar folder yang berisi musik (termasuk subfolder), beserta jumlah lagunya. */
+@Composable
+private fun FoldersTab(tracks: List<Track>, onOpen: (String) -> Unit) {
+    val groups = remember(tracks) {
+        tracks.groupBy { it.folder }.entries.sortedBy { folderTitle(it.key).lowercase() }
+    }
+    if (groups.isEmpty()) {
+        EmptyState(Icons.Rounded.Folder, "Belum ada folder musik", "Folder yang berisi musik akan muncul di sini.")
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 16.dp),
+    ) {
+        itemsIndexed(groups, key = { _, g -> g.key }) { _, g ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpen(g.key) }
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 16.dp),
+                ) {
+                    Text(folderTitle(g.key), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                    Text(
+                        "${g.value.size} lagu" + if (g.key.isNotBlank()) " · ${g.key}" else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderDetail(
+    vm: MainViewModel,
+    folder: String,
+    tracks: List<Track>,
+    favorites: Set<Long>,
+    playlists: List<Playlist>,
+    currentMediaId: String?,
+    onBack: () -> Unit,
+) {
+    val items = remember(tracks, folder) { tracks.filter { it.folder == folder } }
+    TrackList(
+        vm = vm,
+        tracks = items,
+        favorites = favorites,
+        playlists = playlists,
+        currentMediaId = currentMediaId,
+        emptyTitle = "Folder kosong",
+        emptyMessage = "Tidak ada musik di folder ini.",
+        header = {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
+                    }
+                    Text(
+                        folderTitle(folder),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilledTonalButton(onClick = { vm.playTracks(items, 0) }, enabled = items.isNotEmpty()) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                        Text("Putar", modifier = Modifier.padding(start = 6.dp))
+                    }
+                    TextButton(onClick = { vm.playTrackShuffled(items) }, enabled = items.isNotEmpty()) {
+                        Icon(Icons.Rounded.Shuffle, contentDescription = null)
+                        Text("Acak", modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
+            }
+        },
+    )
 }

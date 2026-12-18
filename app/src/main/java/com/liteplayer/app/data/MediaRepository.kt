@@ -28,6 +28,8 @@ class MediaRepository(private val context: Context) {
         } else {
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         }
+        @Suppress("DEPRECATION")
+        val pathColumn = if (Build.VERSION.SDK_INT >= 29) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA
         val projection = arrayOf(
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.TITLE,
@@ -36,12 +38,13 @@ class MediaRepository(private val context: Context) {
             MediaStore.Audio.Media.ALBUM_ID,
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.DATE_ADDED,
+            pathColumn,
         )
-        // Hanya format musik umum, bukan semua file audio (voice note, rekaman, nada dering, efek suara game).
+        // Semua folder dan subfolder ikut terbaca (MediaStore bersifat rekursif), tetapi hanya format musik
+        // umum, bukan semua file audio (voice note, rekaman, nada dering, efek suara game).
         val extClause = MusicExtensions.joinToString(" OR ") { "${MediaStore.Audio.Media.DISPLAY_NAME} LIKE ?" }
-        @Suppress("DEPRECATION")
-        val pathColumn = if (Build.VERSION.SDK_INT >= 29) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA
-        val pathClause = ExcludedFolders.joinToString(" AND ") { "$pathColumn NOT LIKE ?" }
+        // IS NULL: file di root penyimpanan bisa tidak punya path; jangan ikut tersaring.
+        val pathClause = ExcludedFolders.joinToString(" AND ") { "($pathColumn IS NULL OR $pathColumn NOT LIKE ?)" }
         val selection = "${MediaStore.Audio.Media.IS_RINGTONE} = 0 AND " +
             "${MediaStore.Audio.Media.IS_ALARM} = 0 AND " +
             "${MediaStore.Audio.Media.IS_NOTIFICATION} = 0 AND " +
@@ -60,8 +63,15 @@ class MediaRepository(private val context: Context) {
                 val albumIdCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
                 val durCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
                 val dateCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
+                val pathCol = c.getColumnIndexOrThrow(pathColumn)
                 while (c.moveToNext()) {
                     val id = c.getLong(idCol)
+                    val rawPath = c.getString(pathCol).orEmpty()
+                    val folder = if (Build.VERSION.SDK_INT >= 29) {
+                        rawPath.trim('/')
+                    } else {
+                        rawPath.substringBeforeLast('/', "").removePrefix("/storage/emulated/0").trim('/')
+                    }
                     result += Track(
                         id = id,
                         uri = ContentUris.withAppendedId(collection, id),
@@ -71,6 +81,7 @@ class MediaRepository(private val context: Context) {
                         albumId = c.getLong(albumIdCol),
                         durationMs = c.getLong(durCol),
                         dateAdded = c.getLong(dateCol),
+                        folder = folder,
                     )
                 }
             }

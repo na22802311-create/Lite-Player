@@ -41,6 +41,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -240,6 +245,7 @@ fun NowPlayingScreen(
                     )
                 }
             }
+            QueueList(vm = vm, currentIndex = ui.currentIndex)
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -315,6 +321,55 @@ private fun TimerButton(onOpen: () -> Unit) {
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
+        }
+    }
+}
+
+/** Daftar lagu dalam antrean pemutaran; ketuk untuk lompat ke lagu itu. */
+@Composable
+private fun QueueList(vm: MainViewModel, currentIndex: Int) {
+    val queue by vm.queue.collectAsStateWithLifecycle()
+    if (queue.size < 2) return
+    val listState = rememberLazyListState()
+    LaunchedEffect(currentIndex, queue.size) {
+        if (currentIndex in queue.indices) listState.animateScrollToItem(currentIndex)
+    }
+    Text(
+        "Antrean · ${queue.size} lagu",
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 24.dp, bottom = 8.dp),
+    )
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(320.dp),
+    ) {
+        itemsIndexed(queue, key = { _, q -> q.index }) { _, q ->
+            val current = q.index == currentIndex
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { vm.skipToQueueItem(q.index) }
+                    .padding(vertical = 8.dp),
+            ) {
+                Text(
+                    q.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    q.artist,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

@@ -11,6 +11,8 @@ data class Track(
     val albumId: Long,
     val durationMs: Long,
     val dateAdded: Long,
+    /** Folder relatif tempat file berada, mis. "Music/arap". Kosong = root penyimpanan. */
+    val folder: String = "",
 )
 
 data class VideoItem(

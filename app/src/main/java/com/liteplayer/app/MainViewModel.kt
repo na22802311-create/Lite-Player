@@ -44,7 +44,10 @@ data class PlayerUi(
     val hasPrevious: Boolean = false,
     val hasSubtitles: Boolean = false,
     val subtitlesEnabled: Boolean = true,
+    val currentIndex: Int = 0,
 )
+
+data class QueueItem(val index: Int, val title: String, val artist: String)
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -95,11 +98,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _requestNowPlaying.value = false
     }
 
+    private val _queue = MutableStateFlow<List<QueueItem>>(emptyList())
+    val queue: StateFlow<List<QueueItem>> = _queue.asStateFlow()
+
+    private fun refreshQueue() {
+        val c = _controller.value ?: return
+        _queue.value = (0 until c.mediaItemCount).map { i ->
+            val md = c.getMediaItemAt(i).mediaMetadata
+            QueueItem(i, md.title?.toString().orEmpty(), md.artist?.toString().orEmpty())
+        }
+    }
+
+    fun skipToQueueItem(index: Int) {
+        val c = _controller.value ?: return
+        if (index !in 0 until c.mediaItemCount) return
+        c.seekToDefaultPosition(index)
+        c.play()
+    }
+
     private val _videoScreenOpen = MutableStateFlow(false)
     val videoScreenOpen: StateFlow<Boolean> = _videoScreenOpen.asStateFlow()
 
     private val playerListener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = refreshPlayerState()
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (events.contains(Player.EVENT_TIMELINE_CHANGED)) refreshQueue()
+            refreshPlayerState()
+        }
 
         /** Pindah ke video lain (Next/Previous/auto-next): lanjutkan dari posisi terakhir jika sudah pernah ditonton. */
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -130,6 +154,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val c = future.get()
                 c.addListener(playerListener)
                 _controller.value = c
+                refreshQueue()
                 refreshPlayerState()
                 pendingExternal?.let {
                     pendingExternal = null
@@ -148,6 +173,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val tracks = c.currentTracks
         _player.value = PlayerUi(
             hasItem = item != null,
+            currentIndex = c.currentMediaItemIndex,
             isPlaying = c.isPlaying,
             mediaId = item?.mediaId,
             title = md?.title?.toString().orEmpty(),
