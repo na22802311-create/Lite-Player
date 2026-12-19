@@ -144,6 +144,20 @@ fun VideoPlayerScreen(vm: MainViewModel) {
         )
     }
     var fillScreen by remember { mutableStateOf(false) }
+    var playerView by remember { mutableStateOf<PlayerView?>(null) }
+    // Terapkan mode layar secara eksplisit setiap kali tombol ditekan (atau PlayerView dibuat ulang),
+    // lalu paksa layout ulang agar tampilan tidak tertinggal di mode sebelumnya.
+    LaunchedEffect(fillScreen, playerView) {
+        val pv = playerView ?: return@LaunchedEffect
+        pv.resizeMode = if (fillScreen) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        else AspectRatioFrameLayout.RESIZE_MODE_FIT
+        pv.requestLayout()
+        pv.post {
+            pv.requestLayout()
+            pv.videoSurfaceView?.requestLayout()
+            pv.invalidate()
+        }
+    }
     var speedMenu by remember { mutableStateOf(false) }
     var subtitleMenu by remember { mutableStateOf(false) }
     var seeking by remember { mutableStateOf(false) }
@@ -296,14 +310,15 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                     )
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }
+                }.also { playerView = it }
             },
             update = { pv ->
                 pv.player = controller
-                pv.resizeMode = if (fillScreen) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                else AspectRatioFrameLayout.RESIZE_MODE_FIT
             },
-            onRelease = { it.player = null },
+            onRelease = {
+                it.player = null
+                playerView = null
+            },
         )
 
         // Lapisan gesture: ketuk = tampil/sembunyi kontrol, ketuk dua kali = maju/mundur 10 dtk,
