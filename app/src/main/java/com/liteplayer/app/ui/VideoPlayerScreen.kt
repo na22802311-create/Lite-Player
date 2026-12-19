@@ -820,10 +820,10 @@ private fun AspectPanel(
     onSelect: (AspectMode) -> Unit,
     onClose: () -> Unit,
 ) {
-    val accent = Color(0xFFB57AFF)
-    val onAccent = Color(0xFF1B0B33)
-    val idle = Color(0xFF2A2040)
-    val textIdle = Color(0xFFF8F5FF)
+    val accent = Color(0xFF7AB0FF)
+    val onAccent = Color(0xFF0A1F44)
+    val idle = Color(0xFF202D4D)
+    val textIdle = Color(0xFFF3F7FF)
 
     @Composable
     fun Section(title: String) {
@@ -893,7 +893,7 @@ private fun AspectPanel(
                 .widthIn(max = 420.dp)
                 .fillMaxWidth(0.92f)
                 .clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
-                .background(Color(0xEB151121))
+                .background(Color(0xEB111A2E))
                 .pointerInput(Unit) { detectTapGestures(onTap = { }) }
                 .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
@@ -957,14 +957,14 @@ private fun VideoSettingsPanel(
 
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Color(0xFFB57AFF),
-            onPrimary = Color(0xFF1B0B33),
-            secondaryContainer = Color(0xFF3A2368),
-            onSecondaryContainer = Color(0xFFF0E6FF),
-            surface = Color(0xFF151121),
-            onSurface = Color(0xFFF8F5FF),
-            onSurfaceVariant = Color(0xFFA9A2B8),
-            outline = Color(0xFF332747),
+            primary = Color(0xFF7AB0FF),
+            onPrimary = Color(0xFF0A1F44),
+            secondaryContainer = Color(0xFF1E3A6E),
+            onSecondaryContainer = Color(0xFFE3EEFF),
+            surface = Color(0xFF111A2E),
+            onSurface = Color(0xFFF3F7FF),
+            onSurfaceVariant = Color(0xFFA3AEC4),
+            outline = Color(0xFF2A3A5C),
         ),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -982,7 +982,7 @@ private fun VideoSettingsPanel(
                     .widthIn(max = 340.dp)
                     .fillMaxWidth(0.9f)
                     .clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
-                    .background(Color(0xEB151121))
+                    .background(Color(0xEB111A2E))
                     .pointerInput(Unit) { detectTapGestures(onTap = { }) }
                     .safeDrawingPadding()
                     .verticalScroll(rememberScrollState())
