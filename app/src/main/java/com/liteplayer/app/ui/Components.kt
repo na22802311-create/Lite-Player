@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
@@ -65,6 +66,23 @@ fun rememberPlaybackPosition(controller: MediaController?, active: Boolean): Sta
         }
     }
 
+/** Gradient biru khas aplikasi, dipakai untuk logo, ikon kartu, dan tombol utama. */
+val BrandGradient = androidx.compose.ui.graphics.Brush.linearGradient(
+    listOf(androidx.compose.ui.graphics.Color(0xFF2563EB), androidx.compose.ui.graphics.Color(0xFF5BA0FF)),
+)
+
+@Composable
+fun GradientTile(icon: ImageVector, size: Dp = 44.dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .background(BrandGradient, RoundedCornerShape(size / 3)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(size / 2))
+    }
+}
+
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null) {
     Row(
@@ -109,7 +127,7 @@ fun EmptyState(icon: ImageVector, title: String, message: String, modifier: Modi
 }
 
 @Composable
-fun ArtBox(track: Track?, trackUri: android.net.Uri?, albumId: Long, size: Dp, corner: Dp = 12.dp) {
+fun ArtBox(track: Track?, trackUri: android.net.Uri?, albumId: Long, size: Dp, corner: Dp = 14.dp) {
     val px = with(androidx.compose.ui.platform.LocalDensity.current) { size.roundToPx() }
     val art by rememberAudioArt(track?.uri ?: trackUri, track?.albumId ?: albumId, px.coerceAtLeast(64))
     Box(
@@ -131,7 +149,7 @@ fun ArtBox(track: Track?, trackUri: android.net.Uri?, albumId: Long, size: Dp, c
             Icon(
                 Icons.Rounded.MusicNote,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(size / 2.2f),
             )
         }
@@ -198,7 +216,7 @@ fun VideoRow(
         Box(
             modifier = Modifier
                 .size(width = 110.dp, height = 64.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
@@ -219,13 +237,24 @@ fun VideoRow(
                 color = androidx.compose.ui.graphics.Color.White,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(4.dp)
+                    .padding(6.dp)
                     .background(
                         androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f),
-                        RoundedCornerShape(4.dp),
+                        RoundedCornerShape(6.dp),
                     )
-                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
             )
+            if (resumeMs != null && resumeMs > 0 && video.durationMs > 0) {
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { (resumeMs.toFloat() / video.durationMs).coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(3.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.5f),
+                )
+            }
         }
         Column(
             modifier = Modifier

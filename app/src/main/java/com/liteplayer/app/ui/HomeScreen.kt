@@ -1,6 +1,11 @@
 package com.liteplayer.app.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,13 +62,19 @@ fun HomeScreen(
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
             item {
-                Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp)) {
-                    Text("Lite Player", style = MaterialTheme.typography.headlineMedium)
-                    Text(
-                        "Musik dan video offline",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Row(
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GradientTile(Icons.Rounded.MusicNote, size = 48.dp)
+                    Column(modifier = Modifier.padding(start = 14.dp)) {
+                        Text("Lite Player", style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            "Musik dan video offline",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             item {
@@ -84,12 +95,13 @@ fun HomeScreen(
                         .padding(horizontal = 20.dp)
                         .clickable(onClick = onOpenSleepTimer),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Rounded.Bedtime, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        GradientTile(Icons.Rounded.Bedtime, size = 40.dp)
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -105,9 +117,12 @@ fun HomeScreen(
                 item {
                     Button(
                         onClick = { vm.playTrackShuffled(tracks) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+                        contentPadding = PaddingValues(vertical = 14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 16.dp),
+                            .padding(horizontal = 20.dp, vertical = 16.dp)
+                            .background(BrandGradient, RoundedCornerShape(24.dp)),
                     ) {
                         Icon(Icons.Rounded.Shuffle, contentDescription = null)
                         Text("Putar semua acak", modifier = Modifier.padding(start = 8.dp))
@@ -149,12 +164,13 @@ private fun StatCard(icon: ImageVector, value: String, label: String, modifier: 
     Card(
         modifier = modifier.clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            GradientTile(icon, size = 40.dp)
             Column(modifier = Modifier.padding(start = 14.dp)) {
                 Text(value, style = MaterialTheme.typography.titleLarge)
                 Text(
