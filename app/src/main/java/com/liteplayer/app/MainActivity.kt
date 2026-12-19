@@ -172,7 +172,7 @@ private fun AppRoot(vm: MainViewModel) {
                 if (ui.hasItem && !ui.isVideo) {
                     MiniPlayer(ui = ui, vm = vm, onOpen = { showNowPlaying = true })
                 }
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     Dest.entries.forEachIndexed { index, dest ->
                         NavigationBarItem(
                             selected = destIndex == index,
