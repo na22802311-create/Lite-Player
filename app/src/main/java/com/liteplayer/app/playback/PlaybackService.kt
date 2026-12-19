@@ -10,6 +10,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
@@ -40,13 +41,15 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         val settings = (application as LiteApp).settings
 
-        // Dekoder hardware kadang gagal di tengah pemutaran (mis. OMX.qcom.video.decoder.avc).
-        // Saat itu terjadi, dekoder software diprioritaskan dan video dicoba lagi dari posisi yang sama.
+        // Dekoder bawaan HP kadang gagal di tengah pemutaran (mis. H.264 10-bit pada OMX.qcom / c2.android).
+        // Saat itu terjadi, dekoder video bawaan dilewati dan video dicoba lagi dengan dekoder FFmpeg
+        // dari posisi yang sama.
         val selector = MediaCodecSelector { mimeType, secure, tunneling ->
-            val all = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
-            if (preferSoftwareDecoder) all.sortedBy { if (it.softwareOnly) 0 else 1 } else all
+            if (preferSoftwareDecoder && MimeTypes.isVideo(mimeType)) emptyList()
+            else MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
         }
-        val renderers = DefaultRenderersFactory(this)
+        val renderers = NextRenderersFactory(this)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
             .setEnableDecoderFallback(true)
             .setMediaCodecSelector(selector)
         val exo = ExoPlayer.Builder(this, renderers)

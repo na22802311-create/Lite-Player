@@ -32,6 +32,7 @@ android {
         versionCode = verParts.getOrElse(0) { 0 } * 10000 + verParts.getOrElse(1) { 0 } * 100 + verParts.getOrElse(2) { 0 }
         versionName = verName
         resourceConfigurations += listOf("en", "id")
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -105,6 +106,8 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.ui)
+    // Dekoder FFmpeg (software) untuk video yang tidak didukung dekoder bawaan HP, mis. H.264 10-bit. Lisensi GPL-3.0.
+    implementation(libs.androidx.nextlib.media3ext)
 
     implementation(libs.androidx.datastore.preferences)
 }
