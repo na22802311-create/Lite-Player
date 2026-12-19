@@ -88,7 +88,12 @@ fun NowPlayingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.background),
+                    endY = 1400f,
+                ),
+            ),
     ) {
         Column(
             modifier = Modifier
@@ -207,10 +212,11 @@ fun NowPlayingScreen(
                     onClick = { vm.togglePlayPause() },
                     modifier = Modifier
                         .size(72.dp)
-                        .clip(CircleShape),
+                        .clip(CircleShape)
+                        .background(com.liteplayer.app.ui.BrandGradient),
                     colors = IconButtonDefaults.iconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        contentColor = androidx.compose.ui.graphics.Color.White,
                     ),
                 ) {
                     Icon(

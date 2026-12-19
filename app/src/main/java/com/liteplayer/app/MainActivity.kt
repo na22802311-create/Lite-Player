@@ -40,6 +40,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liteplayer.app.ui.EqualizerSheet
@@ -100,6 +104,51 @@ private enum class Dest(val label: String, val icon: ImageVector) {
     Music("Musik", Icons.Rounded.MusicNote),
     Video("Video", Icons.Rounded.VideoLibrary),
     Settings("Pengaturan", Icons.Rounded.Settings),
+}
+
+/** Navigasi bawah melayang: item aktif berbentuk pill gradient berisi ikon dan label. */
+@Composable
+private fun FloatingNavBar(selected: Int, onSelect: (Int) -> Unit) {
+    androidx.compose.material3.Surface(
+        modifier = Modifier
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier.padding(6.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Dest.entries.forEachIndexed { index, dest ->
+                val on = index == selected
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+                        .then(if (on) Modifier.background(com.liteplayer.app.ui.BrandGradient) else Modifier)
+                        .clickable { onSelect(index) }
+                        .padding(horizontal = if (on) 18.dp else 14.dp, vertical = 10.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        dest.icon,
+                        contentDescription = com.liteplayer.app.ui.tr(dest.label),
+                        tint = if (on) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (on) {
+                        Text(
+                            dest.label,
+                            color = androidx.compose.ui.graphics.Color.White,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -172,16 +221,7 @@ private fun AppRoot(vm: MainViewModel) {
                 if (ui.hasItem && !ui.isVideo) {
                     MiniPlayer(ui = ui, vm = vm, onOpen = { showNowPlaying = true })
                 }
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                    Dest.entries.forEachIndexed { index, dest ->
-                        NavigationBarItem(
-                            selected = destIndex == index,
-                            onClick = { destIndex = index },
-                            icon = { Icon(dest.icon, contentDescription = dest.label) },
-                            label = { Text(dest.label) },
-                        )
-                    }
-                }
+                FloatingNavBar(selected = destIndex, onSelect = { destIndex = it })
             }
 
             AnimatedVisibility(
