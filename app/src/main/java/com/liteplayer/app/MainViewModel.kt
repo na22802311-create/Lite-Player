@@ -397,6 +397,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .build()
         // Antrean berisi semua video agar tombol Next/Previous berfungsi; file eksternal diputar sendiri.
         val queue = _videos.value.filter { it.bucketId == video.bucketId }
+            .sortedBy { v -> Regex("\\d+").replace(v.title.lowercase()) { it.value.padStart(8, '0') } }
         val index = if (video.id >= 0L) queue.indexOfFirst { it.id == video.id } else -1
         if (index >= 0) {
             c.setMediaItems(queue.map { MediaItems.fromVideo(it) }, index, start)
