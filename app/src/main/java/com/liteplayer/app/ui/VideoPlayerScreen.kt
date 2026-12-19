@@ -17,6 +17,15 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.CropFree
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.FitScreen
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -123,7 +132,7 @@ private fun queryDisplayName(context: Context, uri: Uri): String {
 
 /** Mode tampilan video. [ratio] != null berarti video diregangkan ke rasio tersebut dan diletakkan di tengah layar. */
 private enum class AspectMode(val label: String, val ratio: Float? = null) {
-    Fit("Cocok"),
+    Fit("Cocokkan"),
     Fill("Isi"),
     Original("Asli"),
     Stretch("Rentangkan"),
@@ -333,6 +342,8 @@ fun VideoPlayerScreen(vm: MainViewModel) {
     BackHandler {
         if (locked) {
             showUnlock = true
+        } else if (aspectMenu) {
+            aspectMenu = false
         } else if (panelOpen) {
             panelOpen = false
         } else {
@@ -488,6 +499,19 @@ fun VideoPlayerScreen(vm: MainViewModel) {
         }
 
         AnimatedVisibility(
+            visible = aspectMenu,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            AspectPanel(
+                selected = aspect,
+                onSelect = { aspect = it },
+                onClose = { aspectMenu = false },
+            )
+        }
+
+        AnimatedVisibility(
             visible = panelOpen,
             enter = fadeIn(),
             exit = fadeOut(),
@@ -628,56 +652,15 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                             tint = Color.White,
                         )
                     }
-                    Box {
-                        IconButton(onClick = { aspectMenu = true }) {
-                            Icon(
-                                if (aspect == AspectMode.Fit) Icons.Rounded.Fullscreen else Icons.Rounded.FullscreenExit,
-                                contentDescription = tr("Rasio layar"),
-                                tint = Color.White,
-                            )
-                        }
-                        DropdownMenu(expanded = aspectMenu, onDismissRequest = { aspectMenu = false }) {
-                            AspectMode.entries.forEachIndexed { index, mode ->
-                                if (index == 4) {
-                                    Text(
-                                        "Rasio standar",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                                    )
-                                }
-                                if (index == 10) {
-                                    Text(
-                                        "Rasio sinema",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            mode.label,
-                                            color = if (mode == aspect) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        if (mode == aspect) {
-                                            Icon(
-                                                Icons.Rounded.Check,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        aspect = mode
-                                        aspectMenu = false
-                                    },
-                                )
-                            }
-                        }
+                    IconButton(onClick = {
+                        aspectMenu = true
+                        controlsVisible = false
+                    }) {
+                        Icon(
+                            if (aspect == AspectMode.Fit) Icons.Rounded.Fullscreen else Icons.Rounded.FullscreenExit,
+                            contentDescription = tr("Rasio layar"),
+                            tint = Color.White,
+                        )
                     }
                     IconButton(onClick = {
                         panelOpen = true
@@ -830,6 +813,132 @@ private fun PanelAction(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 }
 
 /** Panel pengaturan di sisi kanan: pengulangan, kecerahan, volume, kecepatan, subtitle, equalizer, timer, muat ulang. */
+/** Panel rasio layar di sisi kanan: tiga bagian (Layar, Standar, Sinema) dengan tombol bulat. */
+@Composable
+private fun AspectPanel(
+    selected: AspectMode,
+    onSelect: (AspectMode) -> Unit,
+    onClose: () -> Unit,
+) {
+    val accent = Color(0xFF8FB2F2)
+    val onAccent = Color(0xFF0E2A5C)
+    val idle = Color(0xFF2B2F37)
+    val textIdle = Color(0xFFE5E7EC)
+
+    @Composable
+    fun Section(title: String) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = textIdle)
+    }
+
+    @Composable
+    fun ModeButton(mode: AspectMode, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+        val on = mode == selected
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .width(76.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable { onSelect(mode) }
+                .padding(vertical = 4.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .background(if (on) accent else idle, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = if (on) onAccent else textIdle)
+            }
+            Text(
+                mode.label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (on) accent else textIdle,
+                maxLines = 1,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+    }
+
+    @Composable
+    fun RatioChip(mode: AspectMode) {
+        val on = mode == selected
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .background(if (on) accent else idle, CircleShape)
+                .clip(CircleShape)
+                .clickable { onSelect(mode) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                mode.label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (on) onAccent else textIdle,
+                maxLines = 1,
+            )
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.35f))
+                .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) },
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .widthIn(max = 420.dp)
+                .fillMaxWidth(0.92f)
+                .background(Color(0xF2181B20))
+                .pointerInput(Unit) { detectTapGestures(onTap = { }) }
+                .safeDrawingPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr("Kembali"), tint = textIdle)
+                }
+                Text("Rasio", style = MaterialTheme.typography.titleMedium, color = textIdle)
+            }
+
+            Section("Layar")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                ModeButton(AspectMode.Fit, Icons.Rounded.FitScreen)
+                ModeButton(AspectMode.Fill, Icons.Rounded.OpenInFull)
+                ModeButton(AspectMode.Original, Icons.Rounded.CropFree)
+                ModeButton(AspectMode.Stretch, Icons.Rounded.AspectRatio)
+            }
+
+            Section("Standar")
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                listOf(
+                    AspectMode.R169, AspectMode.R43, AspectMode.R189,
+                    AspectMode.R1959, AspectMode.R209, AspectMode.R219,
+                ).forEach { RatioChip(it) }
+            }
+
+            Section("Sinema")
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                listOf(AspectMode.C185, AspectMode.C221, AspectMode.C235, AspectMode.C239).forEach { RatioChip(it) }
+            }
+        }
+    }
+}
+
 @Composable
 private fun VideoSettingsPanel(
     ui: PlayerUi,
