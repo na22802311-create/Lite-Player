@@ -145,6 +145,7 @@ fun VideoPlayerScreen(vm: MainViewModel) {
     }
     var fillScreen by remember { mutableStateOf(false) }
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
+    var modeApplied by remember { mutableStateOf(false) }
     // Terapkan mode layar secara eksplisit setiap kali tombol ditekan (atau PlayerView dibuat ulang),
     // lalu paksa layout ulang agar tampilan tidak tertinggal di mode sebelumnya.
     LaunchedEffect(fillScreen, playerView) {
@@ -157,6 +158,14 @@ fun VideoPlayerScreen(vm: MainViewModel) {
             pv.videoSurfaceView?.requestLayout()
             pv.invalidate()
         }
+        // Saat video dijeda tidak ada frame baru, sehingga gambar lama tertinggal di ukuran sebelumnya.
+        // Seek ke posisi yang sama memaksa satu frame digambar ulang dengan ukuran yang baru.
+        if (modeApplied) {
+            delay(60)
+            val c = controller
+            if (c != null && !c.isPlaying && c.currentMediaItem != null) c.seekTo(c.currentPosition)
+        }
+        modeApplied = true
     }
     var speedMenu by remember { mutableStateOf(false) }
     var subtitleMenu by remember { mutableStateOf(false) }
