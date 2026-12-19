@@ -23,6 +23,10 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.rounded.Check
+import androidx.media3.common.VideoSize
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -117,6 +121,24 @@ private fun queryDisplayName(context: Context, uri: Uri): String {
     }
 }
 
+/** Mode tampilan video. [ratio] != null berarti video diregangkan ke rasio tersebut dan diletakkan di tengah layar. */
+private enum class AspectMode(val label: String, val ratio: Float? = null) {
+    Fit("Cocok"),
+    Fill("Isi"),
+    Original("Asli"),
+    Stretch("Rentangkan"),
+    R169("16:9", 16f / 9f),
+    R43("4:3", 4f / 3f),
+    R189("18:9", 18f / 9f),
+    R1959("19.5:9", 19.5f / 9f),
+    R209("20:9", 20f / 9f),
+    R219("21:9", 21f / 9f),
+    C185("1.85:1", 1.85f),
+    C221("2.21:1", 2.21f),
+    C235("2.35:1", 2.35f),
+    C239("2.39:1", 2.39f),
+}
+
 @Composable
 fun VideoPlayerScreen(vm: MainViewModel) {
     val context = LocalContext.current
@@ -143,15 +165,31 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                 ?.let { if (it.width > it.height) 1 else 0 } ?: 0
         )
     }
-    var fillScreen by remember { mutableStateOf(false) }
+    var aspect by remember { mutableStateOf(AspectMode.Fit) }
+    var aspectMenu by remember { mutableStateOf(false) }
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
     var modeApplied by remember { mutableStateOf(false) }
-    // Terapkan mode layar secara eksplisit setiap kali tombol ditekan (atau PlayerView dibuat ulang),
-    // lalu paksa layout ulang agar tampilan tidak tertinggal di mode sebelumnya.
-    LaunchedEffect(fillScreen, playerView) {
+    var videoSize by remember { mutableStateOf(VideoSize.UNKNOWN) }
+    DisposableEffect(controller) {
+        val c = controller
+        if (c != null) videoSize = c.videoSize
+        val l = object : Player.Listener {
+            override fun onVideoSizeChanged(size: VideoSize) {
+                videoSize = size
+            }
+        }
+        c?.addListener(l)
+        onDispose { c?.removeListener(l) }
+    }
+    // Terapkan mode ke PlayerView setiap kali pilihan berubah (atau PlayerView dibuat ulang).
+    // Fit = FIT, Isi = ZOOM, sisanya FILL di dalam area yang ukurannya sudah dihitung (lihat di bawah).
+    LaunchedEffect(aspect, playerView) {
         val pv = playerView ?: return@LaunchedEffect
-        pv.resizeMode = if (fillScreen) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-        else AspectRatioFrameLayout.RESIZE_MODE_FIT
+        pv.resizeMode = when (aspect) {
+            AspectMode.Fit -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+            AspectMode.Fill -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            else -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+        }
         pv.requestLayout()
         pv.post {
             pv.requestLayout()
@@ -261,8 +299,8 @@ fun VideoPlayerScreen(vm: MainViewModel) {
     }
 
     // Sembunyikan kontrol otomatis saat video berjalan.
-    LaunchedEffect(controlsVisible, ui.isPlaying, seeking, speedMenu, subtitleMenu) {
-        if (controlsVisible && ui.isPlaying && !seeking && !speedMenu && !subtitleMenu) {
+    LaunchedEffect(controlsVisible, ui.isPlaying, seeking, speedMenu, subtitleMenu, aspectMenu) {
+        if (controlsVisible && ui.isPlaying && !seeking && !speedMenu && !subtitleMenu && !aspectMenu) {
             delay(3_500)
             controlsVisible = false
         }
@@ -307,28 +345,55 @@ fun VideoPlayerScreen(vm: MainViewModel) {
             .fillMaxSize()
             .background(Color.Black),
     ) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    useController = false
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                    setBackgroundColor(android.graphics.Color.BLACK)
-                    layoutParams = android.view.ViewGroup.LayoutParams(
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                    )
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }.also { playerView = it }
-            },
-            update = { pv ->
-                pv.player = controller
-            },
-            onRelease = {
-                it.player = null
-                playerView = null
-            },
-        )
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val density = LocalDensity.current
+            val parentW = constraints.maxWidth.toFloat()
+            val parentH = constraints.maxHeight.toFloat()
+            // Ukuran area video (px). Fit/Isi/Rentangkan memakai seluruh layar; Asli dan rasio tetap
+            // memakai area yang dihitung dan diletakkan di tengah (tidak pernah lebih besar dari layar).
+            val area: Pair<Float, Float>? = when {
+                aspect == AspectMode.Original && videoSize.width > 0 && videoSize.height > 0 -> {
+                    val vw = videoSize.width * videoSize.pixelWidthHeightRatio
+                    val vh = videoSize.height.toFloat()
+                    val scale = minOf(1f, minOf(parentW / vw, parentH / vh))
+                    (vw * scale) to (vh * scale)
+                }
+                aspect.ratio != null -> {
+                    val r = aspect.ratio!!
+                    if (parentW / parentH > r) (parentH * r) to parentH else parentW to (parentW / r)
+                }
+                else -> null
+            }
+            val playerModifier = if (area == null) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier
+                    .align(Alignment.Center)
+                    .size(with(density) { area.first.toDp() }, with(density) { area.second.toDp() })
+            }
+            AndroidView(
+                modifier = playerModifier,
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        useController = false
+                        setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                        setBackgroundColor(android.graphics.Color.BLACK)
+                        layoutParams = android.view.ViewGroup.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        )
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }.also { playerView = it }
+                },
+                update = { pv ->
+                    pv.player = controller
+                },
+                onRelease = {
+                    it.player = null
+                    playerView = null
+                },
+            )
+        }
 
         // Lapisan gesture: ketuk = tampil/sembunyi kontrol, ketuk dua kali = maju/mundur 10 dtk,
         // geser vertikal kiri = brightness, kanan = volume.
@@ -563,12 +628,56 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                             tint = Color.White,
                         )
                     }
-                    IconButton(onClick = { fillScreen = !fillScreen }) {
-                        Icon(
-                            if (fillScreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
-                            contentDescription = if (fillScreen) "Sesuaikan layar" else "Isi layar penuh",
-                            tint = Color.White,
-                        )
+                    Box {
+                        IconButton(onClick = { aspectMenu = true }) {
+                            Icon(
+                                if (aspect == AspectMode.Fit) Icons.Rounded.Fullscreen else Icons.Rounded.FullscreenExit,
+                                contentDescription = tr("Rasio layar"),
+                                tint = Color.White,
+                            )
+                        }
+                        DropdownMenu(expanded = aspectMenu, onDismissRequest = { aspectMenu = false }) {
+                            AspectMode.entries.forEachIndexed { index, mode ->
+                                if (index == 4) {
+                                    Text(
+                                        "Rasio standar",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                    )
+                                }
+                                if (index == 10) {
+                                    Text(
+                                        "Rasio sinema",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            mode.label,
+                                            color = if (mode == aspect) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        if (mode == aspect) {
+                                            Icon(
+                                                Icons.Rounded.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        aspect = mode
+                                        aspectMenu = false
+                                    },
+                                )
+                            }
+                        }
                     }
                     IconButton(onClick = {
                         panelOpen = true
