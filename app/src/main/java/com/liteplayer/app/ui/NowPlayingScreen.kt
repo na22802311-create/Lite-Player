@@ -283,6 +283,7 @@ fun NowPlayingScreen(
 }
 
 /** Bilah posisi: hanya komposabel ini yang di-recompose tiap 500 ms, bukan seluruh layar. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun SeekBar(vm: MainViewModel, controller: androidx.media3.session.MediaController?) {
     val position by rememberPlaybackPosition(controller, active = true)
