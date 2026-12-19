@@ -304,6 +304,16 @@ private fun SeekBar(vm: MainViewModel, controller: androidx.media3.session.Media
         },
         valueRange = 0f..max,
         modifier = Modifier.fillMaxWidth(),
+        colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = androidx.compose.ui.graphics.Color.White),
+        track = { st ->
+            val frac = ((st.value - st.valueRange.start) / (st.valueRange.endInclusive - st.valueRange.start)).coerceIn(0f, 1f)
+            Box(
+                Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.outline),
+            ) {
+                Box(Modifier.fillMaxWidth(frac).height(6.dp).background(com.liteplayer.app.ui.BrandGradient))
+            }
+        },
     )
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(

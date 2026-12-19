@@ -202,7 +202,8 @@ private fun AppRoot(vm: MainViewModel) {
                         .weight(1f)
                         .statusBarsPadding(),
                 ) {
-                    when (Dest.entries[destIndex]) {
+                    androidx.compose.animation.Crossfade(targetState = Dest.entries[destIndex], label = "page") { page ->
+                    when (page) {
                         Dest.Home -> HomeScreen(
                             vm = vm,
                             onOpenMusic = { destIndex = Dest.Music.ordinal },
@@ -216,6 +217,7 @@ private fun AppRoot(vm: MainViewModel) {
                             onOpenSleepTimer = { showTimer = true },
                             onOpenEqualizer = { showEq = true },
                         )
+                    }
                     }
                 }
                 if (ui.hasItem && !ui.isVideo) {
