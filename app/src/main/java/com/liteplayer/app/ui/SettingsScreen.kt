@@ -1,7 +1,25 @@
 package com.liteplayer.app.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import com.liteplayer.app.data.Updater
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,8 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -45,137 +61,70 @@ fun SettingsScreen(vm: MainViewModel, onOpenSleepTimer: () -> Unit, onOpenEquali
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Text(
             "Pengaturan",
             style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = 20.dp, top = 8.dp),
         )
 
-        SectionHeader("Tampilan")
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            listOf(ThemeMode.SYSTEM to "Sistem", ThemeMode.LIGHT to "Terang", ThemeMode.DARK to "Gelap").forEach { (mode, label) ->
-                FilterChip(
-                    selected = theme == mode,
-                    onClick = { vm.setThemeMode(mode) },
-                    label = { Text(label) },
-                )
-            }
+        Group("Tampilan") {
+            Label("Tema")
+            SegRow(
+                listOf(ThemeMode.SYSTEM to "Sistem", ThemeMode.LIGHT to "Terang", ThemeMode.DARK to "Gelap"),
+                theme,
+            ) { vm.setThemeMode(it) }
+            Label("Bahasa")
+            SegRow(
+                listOf(AppLanguage.SYSTEM to "Sistem", AppLanguage.ID to "Indonesia", AppLanguage.EN to "English"),
+                language,
+            ) { vm.setLanguage(it) }
         }
 
-        Text(
-            "Bahasa",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp),
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            listOf(AppLanguage.SYSTEM to "Sistem", AppLanguage.ID to "Indonesia", AppLanguage.EN to "English").forEach { (code, label) ->
-                FilterChip(
-                    selected = language == code,
-                    onClick = { vm.setLanguage(code) },
-                    label = { Text(label) },
-                )
-            }
+        Group("Audio") {
+            Label("Durasi minimum lagu di daftar musik (hanya file MP3)")
+            SegRow(MinSongOptions, minSong) { vm.setMinSongSeconds(it) }
+            ActionRow(Icons.Rounded.Equalizer, "Equalizer", "Atur frekuensi suara", onOpenEqualizer)
+            ActionRow(Icons.Rounded.Bedtime, "Sleep Timer", "Hentikan pemutaran otomatis", onOpenSleepTimer)
+            Label("Fade out sebelum timer selesai")
+            SegRow(FadeOptions, fade) { vm.setFadeSeconds(it) }
         }
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp, horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-        SectionHeader("Audio")
-        Text(
-            "Durasi minimum lagu di daftar musik (hanya file MP3)",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp),
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            MinSongOptions.forEach { (seconds, label) ->
-                FilterChip(
-                    selected = minSong == seconds,
-                    onClick = { vm.setMinSongSeconds(seconds) },
-                    label = { Text(label) },
-                )
+        Group("Video") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Ingat posisi terakhir", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Lanjutkan video dari posisi terakhir ditonton",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = rememberPos, onCheckedChange = { vm.setRememberVideo(it) })
             }
-        }
-        ActionRow(Icons.Rounded.Equalizer, "Equalizer", "Atur frekuensi suara", onOpenEqualizer)
-        ActionRow(Icons.Rounded.Bedtime, "Sleep Timer", "Hentikan pemutaran otomatis", onOpenSleepTimer)
-        Text(
-            "Fade out sebelum timer selesai",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 8.dp),
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FadeOptions.forEach { (seconds, label) ->
-                FilterChip(
-                    selected = fade == seconds,
-                    onClick = { vm.setFadeSeconds(seconds) },
-                    label = { Text(label) },
-                )
-            }
+            Text(
+                "Hapus riwayat posisi video",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { confirmClear = true }
+                    .padding(vertical = 8.dp),
+            )
         }
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp, horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-        SectionHeader("Video")
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Ingat posisi terakhir", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "Lanjutkan video dari posisi terakhir ditonton",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(checked = rememberPos, onCheckedChange = { vm.setRememberVideo(it) })
+        Group("Tentang") {
+            Text("Lite Player ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Pemutar musik dan video offline yang ringan. Tanpa login, tanpa iklan, tanpa pengumpulan data.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            UpdateSection()
         }
-        Text(
-            "Hapus riwayat posisi video",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { confirmClear = true }
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-        )
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp, horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-        SectionHeader("Tentang")
-        Text(
-            "Lite Player ${BuildConfig.VERSION_NAME}",
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
-        Text(
-            "Pemutar musik dan video offline yang ringan. Tanpa login, tanpa iklan, tanpa pengumpulan data.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
-        )
     }
 
     if (confirmClear) {
@@ -192,17 +141,83 @@ fun SettingsScreen(vm: MainViewModel, onOpenSleepTimer: () -> Unit, onOpenEquali
     }
 }
 
+/** Kartu pengaturan: judul bagian di atas, isi di dalam kartu bersudut bulat. */
+@Composable
+private fun Group(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+        )
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Label(text: String) =
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/** Pilihan segmen: lebar dibagi rata, satu baris, pilihan aktif berisi biru. */
+@Composable
+private fun <T> SegRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        options.forEach { (value, label) ->
+            val on = value == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .then(if (on) Modifier.background(BrandGradient) else Modifier)
+                    .clickable { onSelect(value) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 2.dp),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun ActionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Column(modifier = Modifier.padding(start = 16.dp)) {
+        GradientTile(icon, 40.dp)
+        Column(modifier = Modifier.padding(start = 14.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(
                 subtitle,
@@ -210,5 +225,96 @@ private fun ActionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+private sealed interface UpdateState {
+    data object Idle : UpdateState
+    data object Checking : UpdateState
+    data object UpToDate : UpdateState
+    data class Available(val release: Updater.Release) : UpdateState
+    data class Downloading(val progress: Float) : UpdateState
+    data object InstallerOpened : UpdateState
+    data object NeedPermission : UpdateState
+    data class Error(val message: String) : UpdateState
+}
+
+@Composable
+private fun UpdateSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var state by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
+    var latestVersion by remember { mutableStateOf<String?>(null) }
+
+    Label("Versi sekarang: ${BuildConfig.VERSION_NAME}")
+    latestVersion?.let { Label("Versi terbaru: $it") }
+
+    when (val st = state) {
+        is UpdateState.Downloading -> {
+            LinearProgressIndicator(progress = { st.progress }, modifier = Modifier.fillMaxWidth())
+            Label("Mengunduh pembaruan…")
+        }
+        UpdateState.Checking -> Label("Memeriksa pembaruan…")
+        UpdateState.UpToDate -> Label("Aplikasi sudah versi terbaru.")
+        UpdateState.InstallerOpened -> Label("Installer dibuka. Ikuti petunjuk di layar untuk menyelesaikan pembaruan.")
+        UpdateState.NeedPermission -> Label("Izinkan Lite Player memasang aplikasi, lalu kembali dan ketuk Update Sekarang lagi.")
+        is UpdateState.Error -> Text(st.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        else -> {}
+    }
+
+    if (state !is UpdateState.Downloading && state !is UpdateState.Checking) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(BrandGradient)
+                .clickable {
+                    scope.launch {
+                        state = UpdateState.Checking
+                        state = try {
+                            val r = Updater.latest()
+                            latestVersion = r.version
+                            if (Updater.isNewer(r.version, BuildConfig.VERSION_NAME)) UpdateState.Available(r) else UpdateState.UpToDate
+                        } catch (e: Exception) {
+                            UpdateState.Error(e.message ?: "Gagal memeriksa pembaruan.")
+                        }
+                    }
+                }
+                .padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Color.White)
+            Text("Cek Pembaruan", color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp))
+        }
+    }
+
+    (state as? UpdateState.Available)?.let { st ->
+        AlertDialog(
+            onDismissRequest = { state = UpdateState.Idle },
+            title = { Text("Pembaruan tersedia") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Versi sekarang: ${BuildConfig.VERSION_NAME}")
+                    Text("Versi terbaru: ${st.release.version}")
+                    Text("Data, playlist, pengaturan, dan riwayat tontonan tetap aman.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val r = st.release
+                    scope.launch {
+                        state = UpdateState.Downloading(0f)
+                        state = try {
+                            val f = Updater.download(context, r.apkUrl) { state = UpdateState.Downloading(it) }
+                            if (Updater.install(context, f)) UpdateState.InstallerOpened else UpdateState.NeedPermission
+                        } catch (e: Exception) {
+                            UpdateState.Error(e.message ?: "Unduhan gagal.")
+                        }
+                    }
+                }) { Text("Update Sekarang") }
+            },
+            dismissButton = { TextButton(onClick = { state = UpdateState.Idle }) { Text("Nanti") } },
+        )
     }
 }

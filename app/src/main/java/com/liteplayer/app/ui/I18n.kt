@@ -98,6 +98,10 @@ fun Text(
 }
 
 private val EnglishPatterns: List<Pair<Regex, String>> = listOf(
+    Regex("""Versi sekarang: (.+)""") to "Current version: $1",
+    Regex("""Versi terbaru: (.+)""") to "Latest version: $1",
+    Regex("""Server GitHub membalas (\d+)\.""") to "GitHub server replied $1.",
+    Regex("""Unduhan gagal \((\d+)\)\.""") to "Download failed ($1).",
     Regex("""Playlist "(.*)" akan dihapus\. File lagu tidak ikut terhapus\.""") to "Playlist \"$1\" will be deleted. Song files are not deleted.",
     Regex("""Musik memudar perlahan selama (\d+) detik terakhir, lalu pemutaran berhenti\.""") to "Music fades out over the last $1 seconds, then playback stops.",
     Regex("""(\d+) folder disembunyikan""") to "$1 hidden folders",
@@ -117,6 +121,24 @@ private val EnglishPatterns: List<Pair<Regex, String>> = listOf(
 )
 
 private val EnglishExact: Map<String, String> = mapOf(
+    // Pembaruan
+    "Tema" to "Theme",
+    "Cek Pembaruan" to "Check for Updates",
+    "Update Sekarang" to "Update Now",
+    "Nanti" to "Later",
+    "Pembaruan tersedia" to "Update available",
+    "Memeriksa pembaruan…" to "Checking for updates…",
+    "Mengunduh pembaruan…" to "Downloading update…",
+    "Aplikasi sudah versi terbaru." to "The app is up to date.",
+    "Data, playlist, pengaturan, dan riwayat tontonan tetap aman." to "Your data, playlists, settings and watch history stay safe.",
+    "Installer dibuka. Ikuti petunjuk di layar untuk menyelesaikan pembaruan." to "Installer opened. Follow the on-screen prompts to finish updating.",
+    "Izinkan Lite Player memasang aplikasi, lalu kembali dan ketuk Update Sekarang lagi." to "Allow Lite Player to install apps, then come back and tap Update Now again.",
+    "Rilis tidak ditemukan atau repositori privat." to "Release not found, or the repository is private.",
+    "Rilis tidak berisi file APK." to "The release has no APK file.",
+    "Unduhan harus lewat HTTPS." to "Downloads must use HTTPS.",
+    "Unduhan tidak lengkap." to "Download incomplete.",
+    "Gagal memeriksa pembaruan." to "Could not check for updates.",
+    "Unduhan gagal." to "Download failed.",
     // Navigasi
     "Beranda" to "Home",
     "Musik" to "Music",

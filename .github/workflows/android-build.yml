@@ -3,6 +3,8 @@ name: Android Build
 on:
   push:
     branches: [ main ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -123,7 +125,8 @@ jobs:
         run: |
           cp app/build/outputs/apk/release/*.apk "LitePlayer-v${VER}.apk"
           gh release create "v${VER}" "LitePlayer-v${VER}.apk" \
-            --target "$GITHUB_SHA" --title "Lite Player v${VER}" --generate-notes
+            --target "$GITHUB_SHA" --title "Lite Player v${VER}" --generate-notes \
+            --notes "Perubahan otomatis dari commit sejak rilis sebelumnya (Auto-update: buka Pengaturan > Tentang > Cek Pembaruan)."
 
       - name: Hapus keystore
         if: always()
