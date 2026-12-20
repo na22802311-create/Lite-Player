@@ -412,8 +412,11 @@ fun VideoPlayerScreen(vm: MainViewModel) {
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(Unit) {
+                    // Lepas setelah tahan 2x dianggap "ketuk" oleh detectTapGestures; tandai agar kontrol tidak muncul.
+                    var wasBoost = false
                     detectTapGestures(
                         onPress = {
+                            wasBoost = false
                             if (locked) return@detectTapGestures
                             // Tahan layar = 2x selama jari menempel, lepas = kembali normal.
                             coroutineScope {
@@ -423,6 +426,7 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                                     normal = vm.player.value.speed
                                     vm.setSpeed(2f)
                                     boosting = true
+                                    wasBoost = true
                                 }
                                 tryAwaitRelease()
                                 job.cancel()
@@ -431,6 +435,7 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                             }
                         },
                         onTap = {
+                            if (wasBoost) return@detectTapGestures
                             if (locked) showUnlock = !showUnlock else controlsVisible = !controlsVisible
                         },
                         onDoubleTap = { offset ->
