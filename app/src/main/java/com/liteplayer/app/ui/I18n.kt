@@ -121,6 +121,24 @@ private val EnglishPatterns: List<Pair<Regex, String>> = listOf(
 )
 
 private val EnglishExact: Map<String, String> = mapOf(
+    // Video v2
+    "Screenshot disimpan di Galeri (Lite Player)" to "Screenshot saved to Gallery (Lite Player)",
+    "Screenshot gagal disimpan" to "Screenshot could not be saved",
+    "Izin penyimpanan diperlukan untuk screenshot" to "Storage permission is required for screenshots",
+    "Video belum siap untuk di-screenshot" to "The video is not ready for a screenshot",
+    "Format screenshot video" to "Video screenshot format",
+    "Jalur audio" to "Audio track",
+    "Video ini tidak memiliki jalur audio." to "This video has no audio track.",
+    "Video ini hanya memiliki satu jalur audio:" to "This video has only one audio track:",
+    "Bisukan suara" to "Mute",
+    "Suara dinyalakan" to "Unmute",
+    "Picture-in-Picture" to "Picture-in-Picture",
+    "Pemutaran" to "Playback",
+    "Ulangi dan acak daftar video" to "Repeat and shuffle the video list",
+    "Tampilan dan suara" to "Display and sound",
+    "Kecerahan layar dan volume" to "Screen brightness and volume",
+    "Lainnya" to "More",
+    "Subtitle, equalizer, timer" to "Subtitles, equalizer, timer",
     // Pembaruan
     "Tema" to "Theme",
     "Cek Pembaruan" to "Check for Updates",

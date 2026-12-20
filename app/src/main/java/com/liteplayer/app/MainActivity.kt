@@ -22,6 +22,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import com.liteplayer.app.ui.Text
+import com.liteplayer.app.ui.enterPip
+import com.liteplayer.app.ui.pipParams
 import com.liteplayer.app.ui.AppLanguage
 import com.liteplayer.app.ui.provideLanguage
 import androidx.compose.runtime.CompositionLocalProvider
@@ -63,6 +65,27 @@ import com.liteplayer.app.ui.theme.LitePlayerTheme
 class MainActivity : ComponentActivity() {
 
     private val vm: MainViewModel by viewModels()
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Tekan Home saat video berjalan → masuk Picture-in-Picture.
+        val ui = vm.player.value
+        if (ui.isVideo && ui.isPlaying && !inPipNow()) {
+            val size = vm.controller.value?.videoSize
+            enterPip(this, pipParams(this, true, size?.width ?: 0, size?.height ?: 0))
+        }
+    }
+
+    private fun inPipNow() = isInPictureInPictureMode
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        vm.inPip.value = isInPictureInPictureMode
+        // Jendela PiP ditutup dengan tombol X (activity sudah berhenti): hentikan pemutaran.
+        if (!isInPictureInPictureMode && lifecycle.currentState == androidx.lifecycle.Lifecycle.State.CREATED) {
+            vm.controller.value?.pause()
+        }
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

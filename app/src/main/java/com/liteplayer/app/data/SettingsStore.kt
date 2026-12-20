@@ -32,6 +32,7 @@ class SettingsStore(private val context: Context) {
         val LANGUAGE = stringPreferencesKey("language")
         val FADE_SECONDS = longPreferencesKey("fade_seconds")
         val REMEMBER_VIDEO = booleanPreferencesKey("remember_video_position")
+        val SCREENSHOT_PNG = booleanPreferencesKey("screenshot_png")
         val MIN_SONG_SECONDS = longPreferencesKey("min_song_seconds")
         val FAVORITES = stringSetPreferencesKey("favorites")
         val HIDDEN_FOLDERS = stringSetPreferencesKey("hidden_folders")
@@ -56,6 +57,9 @@ class SettingsStore(private val context: Context) {
 
     val rememberVideoPosition: Flow<Boolean> = ds.data.map { it[REMEMBER_VIDEO] ?: true }
     suspend fun setRememberVideoPosition(value: Boolean) = ds.edit { it[REMEMBER_VIDEO] = value }
+
+    val screenshotPng: Flow<Boolean> = ds.data.map { it[SCREENSHOT_PNG] ?: true }
+    suspend fun setScreenshotPng(value: Boolean) = ds.edit { it[SCREENSHOT_PNG] = value }
 
     /** Lagu lebih pendek dari ini (detik) tidak ditampilkan. 0 = tampilkan semua. */
     val minSongSeconds: Flow<Long> = ds.data.map { it[MIN_SONG_SECONDS] ?: 120L }

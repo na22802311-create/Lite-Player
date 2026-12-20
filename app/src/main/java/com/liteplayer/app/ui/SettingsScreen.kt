@@ -56,6 +56,7 @@ fun SettingsScreen(vm: MainViewModel, onOpenSleepTimer: () -> Unit, onOpenEquali
     val minSong by vm.minSongSeconds.collectAsStateWithLifecycle()
     val language by vm.language.collectAsStateWithLifecycle()
     val rememberPos by vm.rememberVideo.collectAsStateWithLifecycle()
+    val screenshotPng by vm.screenshotPng.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
 
     Column(
@@ -105,6 +106,8 @@ fun SettingsScreen(vm: MainViewModel, onOpenSleepTimer: () -> Unit, onOpenEquali
                 }
                 Switch(checked = rememberPos, onCheckedChange = { vm.setRememberVideo(it) })
             }
+            Label("Format screenshot video")
+            SegRow(listOf(true to "PNG", false to "JPEG"), screenshotPng) { vm.setScreenshotPng(it) }
             Text(
                 "Hapus riwayat posisi video",
                 style = MaterialTheme.typography.bodyLarge,
@@ -171,7 +174,7 @@ private fun Label(text: String) =
 
 /** Pilihan segmen: lebar dibagi rata, satu baris, pilihan aktif berisi biru. */
 @Composable
-private fun <T> SegRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+fun <T> SegRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()

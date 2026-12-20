@@ -31,6 +31,10 @@ import kotlinx.coroutines.launch
  * playback, notifikasi, kontrol headset, dan Sleep Timer bekerja seragam.
  */
 class PlaybackService : MediaSessionService() {
+    private companion object {
+        const val STOP_ACTION = "com.liteplayer.app.STOP"
+        val STOP_COMMAND = androidx.media3.session.SessionCommand(STOP_ACTION, android.os.Bundle.EMPTY)
+    }
 
     private var session: MediaSession? = null
     private var player: ExoPlayer? = null
@@ -97,8 +101,13 @@ class PlaybackService : MediaSessionService() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val stopButton = androidx.media3.session.CommandButton.Builder(androidx.media3.session.CommandButton.ICON_STOP)
+            .setDisplayName("Stop")
+            .setSessionCommand(STOP_COMMAND)
+            .build()
         session = MediaSession.Builder(this, exo)
             .setCallback(SessionCallback())
+            .setCustomLayout(com.google.common.collect.ImmutableList.of(stopButton))
             .setSessionActivity(openApp)
             .build()
 
@@ -139,6 +148,30 @@ class PlaybackService : MediaSessionService() {
     }
 
     private inner class SessionCallback : MediaSession.Callback {
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult {
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(STOP_COMMAND).build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(commands)
+                .build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: androidx.media3.session.SessionCommand,
+            args: android.os.Bundle,
+        ): ListenableFuture<androidx.media3.session.SessionResult> {
+            if (customCommand.customAction == STOP_ACTION) {
+                session.player.stop()
+                session.player.clearMediaItems()
+                return Futures.immediateFuture(androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS))
+            }
+            return Futures.immediateFuture(androidx.media3.session.SessionResult(androidx.media3.session.SessionError.ERROR_NOT_SUPPORTED))
+        }
+
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
