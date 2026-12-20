@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -236,9 +235,7 @@ private sealed interface UpdateState {
     data object Checking : UpdateState
     data object UpToDate : UpdateState
     data class Available(val release: Updater.Release) : UpdateState
-    data class Downloading(val progress: Float) : UpdateState
-    data object InstallerOpened : UpdateState
-    data object NeedPermission : UpdateState
+    data object BrowserOpened : UpdateState
     data class Error(val message: String) : UpdateState
 }
 
@@ -253,19 +250,14 @@ private fun UpdateSection() {
     latestVersion?.let { Label("Versi terbaru: $it") }
 
     when (val st = state) {
-        is UpdateState.Downloading -> {
-            LinearProgressIndicator(progress = { st.progress }, modifier = Modifier.fillMaxWidth())
-            Label("Mengunduh pembaruan…")
-        }
         UpdateState.Checking -> Label("Memeriksa pembaruan…")
         UpdateState.UpToDate -> Label("Aplikasi sudah versi terbaru.")
-        UpdateState.InstallerOpened -> Label("Installer dibuka. Ikuti petunjuk di layar untuk menyelesaikan pembaruan.")
-        UpdateState.NeedPermission -> Label("Izinkan Lite Player memasang aplikasi, lalu kembali dan ketuk Update Sekarang lagi.")
+        UpdateState.BrowserOpened -> Label("Unduh APK di browser, lalu buka file-nya untuk memasang pembaruan.")
         is UpdateState.Error -> Text(st.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         else -> {}
     }
 
-    if (state !is UpdateState.Downloading && state !is UpdateState.Checking) {
+    if (state !is UpdateState.Checking) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -305,16 +297,12 @@ private fun UpdateSection() {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val r = st.release
-                    scope.launch {
-                        state = UpdateState.Downloading(0f)
-                        state = try {
-                            val f = Updater.download(context, r.apkUrl) { state = UpdateState.Downloading(it) }
-                            if (Updater.install(context, f)) UpdateState.InstallerOpened else UpdateState.NeedPermission
-                        } catch (e: Exception) {
-                            UpdateState.Error(e.message ?: "Unduhan gagal.")
-                        }
-                    }
+                    // Unduhan lewat browser: aplikasi tidak butuh izin "pasang aplikasi".
+                    context.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(st.release.apkUrl))
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                    state = UpdateState.BrowserOpened
                 }) { Text("Update Sekarang") }
             },
             dismissButton = { TextButton(onClick = { state = UpdateState.Idle }) { Text("Nanti") } },

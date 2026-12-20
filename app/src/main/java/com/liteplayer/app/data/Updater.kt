@@ -1,18 +1,12 @@
 package com.liteplayer.app.data
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
-import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Cek rilis terbaru di GitHub Releases, unduh APK lewat HTTPS, lalu serahkan ke Package Installer Android. */
+/** Cek rilis terbaru di GitHub Releases. APK diunduh dan dipasang pengguna lewat browser dan file manager. */
 object Updater {
     private const val REPO = "na22802311-create/Lite-Player"
 
@@ -52,56 +46,6 @@ object Updater {
             if (x != y) return x > y
         }
         return false
-    }
-
-    suspend fun download(context: Context, url: String, onProgress: (Float) -> Unit): File =
-        withContext(Dispatchers.IO) {
-            require(url.startsWith("https://")) { "Unduhan harus lewat HTTPS." }
-            val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-            val file = File(dir, "update.apk")
-            val c = open(url)
-            try {
-                if (c.responseCode != 200) error("Unduhan gagal (${c.responseCode}).")
-                val total = c.contentLengthLong
-                var done = 0L
-                c.inputStream.use { input ->
-                    file.outputStream().use { out ->
-                        val buf = ByteArray(64 * 1024)
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                            done += n
-                            if (total > 0) onProgress(done.toFloat() / total)
-                        }
-                    }
-                }
-                if (total > 0 && done != total) error("Unduhan tidak lengkap.")
-            } catch (e: Exception) {
-                file.delete()
-                throw e
-            } finally {
-                c.disconnect()
-            }
-            file
-        }
-
-    /** false = izin "pasang aplikasi tidak dikenal" belum diberikan; halaman izin dibuka. */
-    fun install(context: Context, apk: File): Boolean {
-        if (!context.packageManager.canRequestPackageInstalls()) {
-            context.startActivity(
-                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-            return false
-        }
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", apk)
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-        return true
     }
 
     private fun open(url: String): HttpURLConnection =
