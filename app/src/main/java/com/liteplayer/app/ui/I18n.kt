@@ -98,6 +98,10 @@ fun Text(
 }
 
 private val EnglishPatterns: List<Pair<Regex, String>> = listOf(
+    Regex("""Audio track: (.+)""") to "Audio track: $1",
+    Regex("""Format audio \((.+)\) tidak didukung oleh dekoder perangkat\.""") to "Audio format ($1) is not supported by this device's decoder.",
+    Regex("""Konversi gagal: (.+)""") to "Conversion failed: $1",
+    Regex("""Encoder MP3 gagal \(kode (-?\d+)\)\.""") to "MP3 encoder failed (code $1).",
     Regex("""Versi sekarang: (.+)""") to "Current version: $1",
     Regex("""Versi terbaru: (.+)""") to "Latest version: $1",
     Regex("""Server GitHub membalas (\d+)\.""") to "GitHub server replied $1.",
@@ -121,6 +125,27 @@ private val EnglishPatterns: List<Pair<Regex, String>> = listOf(
 )
 
 private val EnglishExact: Map<String, String> = mapOf(
+    // Video to MP3
+    "Bagikan" to "Share",
+    "Buka folder" to "Open folder",
+    "Konversi ke MP3" to "Convert to MP3",
+    "Video to MP3" to "Video to MP3",
+    "Mengonversi ke MP3…" to "Converting to MP3…",
+    "Konversi selesai" to "Conversion complete",
+    "Disimpan di Music/Lite Player" to "Saved to Music/Lite Player",
+    "Konversi lagi" to "Convert again",
+    "Pilih audio track" to "Choose audio track",
+    "Nama file MP3" to "MP3 file name",
+    "Lokasi penyimpanan: Music/Lite Player" to "Save location: Music/Lite Player",
+    "File dengan nama ini sudah ada. Ketuk lagi untuk menimpanya." to "A file with this name already exists. Tap again to overwrite it.",
+    "Timpa dan konversi" to "Overwrite and convert",
+    "Video ini tidak memiliki audio yang bisa dikonversi." to "This video has no audio that can be converted.",
+    "Tidak ada aplikasi file manager untuk membuka folder" to "No file manager app to open the folder",
+    "Tidak bisa membuat file di Music/Lite Player." to "Could not create the file in Music/Lite Player.",
+    "Encoder MP3 tidak tersedia di perangkat ini." to "The MP3 encoder is not available on this device.",
+    "File video tidak bisa dibaca." to "The video file could not be read.",
+    "Video ini tidak memiliki audio." to "This video has no audio.",
+    "Format audio tidak dikenali." to "Unknown audio format.",
     // Video v2
     "Screenshot disimpan di Galeri (Lite Player)" to "Screenshot saved to Gallery (Lite Player)",
     "Screenshot gagal disimpan" to "Screenshot could not be saved",

@@ -98,6 +98,50 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { settings.setScreenshotPng(value) }
     }
 
+    // ---------- Video → MP3 ----------
+    sealed interface Mp3State {
+        data object Idle : Mp3State
+        data class Running(val progress: Float, val name: String) : Mp3State
+        data class Done(val uri: Uri, val name: String) : Mp3State
+        data class Failed(val message: String) : Mp3State
+    }
+
+    private val _mp3 = MutableStateFlow<Mp3State>(Mp3State.Idle)
+    val mp3: StateFlow<Mp3State> = _mp3.asStateFlow()
+    private var mp3Job: kotlinx.coroutines.Job? = null
+
+    /** Berjalan di viewModelScope: tetap lanjut saat sheet ditutup atau layar berputar. Tidak menyentuh player. */
+    fun startMp3(source: Uri, trackIndex: Int, kbps: Int, name: String, overwrite: Boolean) {
+        if (mp3Job?.isActive == true) return
+        val clean = com.liteplayer.app.playback.Mp3Converter.cleanName(name)
+        _mp3.value = Mp3State.Running(0f, clean)
+        mp3Job = viewModelScope.launch {
+            try {
+                val uri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    com.liteplayer.app.playback.Mp3Converter.convert(
+                        getApplication(), source, trackIndex, kbps, clean, overwrite,
+                    ) { p -> _mp3.value = Mp3State.Running(p, clean) }
+                }
+                _mp3.value = Mp3State.Done(uri, "$clean.mp3")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                _mp3.value = Mp3State.Idle
+                throw e
+            } catch (e: com.liteplayer.app.playback.ConvertException) {
+                _mp3.value = Mp3State.Failed(e.message ?: "Konversi gagal.")
+            } catch (e: Exception) {
+                _mp3.value = Mp3State.Failed("Konversi gagal: ${e.message}")
+            }
+        }
+    }
+
+    fun cancelMp3() {
+        mp3Job?.cancel()
+    }
+
+    fun resetMp3() {
+        if (mp3Job?.isActive != true) _mp3.value = Mp3State.Idle
+    }
+
     /** true saat Activity berada dalam jendela Picture-in-Picture. */
     val inPip = MutableStateFlow(false)
 
