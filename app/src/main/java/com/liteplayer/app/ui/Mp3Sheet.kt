@@ -64,6 +64,7 @@ fun VideoToMp3Sheet(vm: MainViewModel, source: Mp3Source, onDismiss: () -> Unit)
     var kbps by remember { mutableIntStateOf(192) }
     var name by remember { mutableStateOf(source.title.substringBeforeLast('.')) }
     var confirmOverwrite by remember { mutableStateOf(false) }
+    val noFileManager = tr("Tidak ada aplikasi file manager untuk membuka folder")
     val sizeText = remember(source.uri) { fileSizeText(context, source.uri) }
     val thumb by rememberVideoThumb(source.uri, source.videoId, 160)
 
@@ -145,7 +146,7 @@ fun VideoToMp3Sheet(vm: MainViewModel, source: Mp3Source, onDismiss: () -> Unit)
                             onDismiss()
                         }, modifier = Modifier.weight(1f)) { Text("Putar") }
                         OutlinedButton(onClick = { shareMp3(context, st.uri) }, modifier = Modifier.weight(1f)) { Text("Bagikan") }
-                        OutlinedButton(onClick = { openMusicFolder(context) }, modifier = Modifier.weight(1f)) { Text("Buka folder") }
+                        OutlinedButton(onClick = { openMusicFolder(context, noFileManager) }, modifier = Modifier.weight(1f)) { Text("Buka folder") }
                     }
                     OutlinedButton(onClick = { vm.resetMp3() }, modifier = Modifier.fillMaxWidth()) { Text("Konversi lagi") }
                 }
@@ -234,13 +235,13 @@ private fun shareMp3(context: android.content.Context, uri: Uri) {
     context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-private fun openMusicFolder(context: android.content.Context) {
+private fun openMusicFolder(context: android.content.Context, noFileManager: String) {
     val dir = Uri.parse("content://com.android.externalstorage.documents/document/primary%3AMusic%2FLite%20Player")
     try {
         context.startActivity(
             Intent(Intent.ACTION_VIEW).setDataAndType(dir, "vnd.android.document/directory").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     } catch (_: Exception) {
-        android.widget.Toast.makeText(context, tr("Tidak ada aplikasi file manager untuk membuka folder"), android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(context, noFileManager, android.widget.Toast.LENGTH_SHORT).show()
     }
 }
