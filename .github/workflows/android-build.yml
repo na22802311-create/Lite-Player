@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
+  actions: write
 
 concurrency:
   group: android-build-${{ github.ref }}
@@ -131,3 +133,20 @@ jobs:
       - name: Hapus keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
+
+  # Gabungkan PR otomatis jika debug dan release sama-sama lolos. Merge oleh GITHUB_TOKEN tidak memicu
+  # workflow push, jadi build main (dan rilis) dijalankan manual lewat workflow_dispatch.
+  automerge:
+    name: Auto merge PR
+    needs: [debug, release]
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge dan jalankan rilis
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh pr merge "$PR_URL" --merge
+          gh workflow run android-build.yml --ref main
