@@ -934,6 +934,133 @@ private fun PanelAction(icon: androidx.compose.ui.graphics.vector.ImageVector, l
     }
 }
 
+/** Panel rasio layar di sisi kanan: tiga bagian (Layar, Standar, Sinema) dengan tombol bulat. */
+@Composable
+private fun AspectPanel(
+    selected: AspectMode,
+    onSelect: (AspectMode) -> Unit,
+    onClose: () -> Unit,
+) {
+    val accent = Color(0xFF7AB0FF)
+    val onAccent = Color(0xFF0A1F44)
+    val idle = Color(0xFF202D4D)
+    val textIdle = Color(0xFFF3F7FF)
+
+    @Composable
+    fun Section(title: String) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = textIdle)
+    }
+
+    @Composable
+    fun ModeButton(mode: AspectMode, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+        val on = mode == selected
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .width(76.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable { onSelect(mode) }
+                .padding(vertical = 4.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .background(if (on) accent else idle, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = if (on) onAccent else textIdle)
+            }
+            Text(
+                mode.label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (on) accent else textIdle,
+                maxLines = 1,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+    }
+
+    @Composable
+    fun RatioChip(mode: AspectMode) {
+        val on = mode == selected
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .background(if (on) accent else idle, CircleShape)
+                .clip(CircleShape)
+                .clickable { onSelect(mode) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                mode.label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (on) onAccent else textIdle,
+                maxLines = 1,
+            )
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.35f))
+                .pointerInput(Unit) { detectTapGestures(onTap = { onClose() }) },
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .widthIn(max = 420.dp)
+                .fillMaxWidth(0.92f)
+                .clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp))
+                .background(Color(0xEB111A2E))
+                .pointerInput(Unit) { detectTapGestures(onTap = { }) }
+                .safeDrawingPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = tr("Kembali"), tint = textIdle)
+                }
+                Text("Rasio", style = MaterialTheme.typography.titleMedium, color = textIdle)
+            }
+
+            Section("Layar")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                ModeButton(AspectMode.Fit, Icons.Rounded.FitScreen)
+                ModeButton(AspectMode.Fill, Icons.Rounded.OpenInFull)
+                ModeButton(AspectMode.Original, Icons.Rounded.CropFree)
+                ModeButton(AspectMode.Stretch, Icons.Rounded.AspectRatio)
+            }
+
+            Section("Standar")
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                listOf(
+                    AspectMode.R169, AspectMode.R43, AspectMode.R189,
+                    AspectMode.R1959, AspectMode.R209, AspectMode.R219,
+                ).forEach { RatioChip(it) }
+            }
+
+            Section("Sinema")
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                listOf(AspectMode.C185, AspectMode.C221, AspectMode.C235, AspectMode.C239).forEach { RatioChip(it) }
+            }
+        }
+    }
+}
+
 /** Panel pengaturan video di sisi kanan, dikelompokkan dalam kartu bertema. */
 @Composable
 private fun VideoSettingsPanel(
