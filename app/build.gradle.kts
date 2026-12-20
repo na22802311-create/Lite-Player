@@ -108,6 +108,10 @@ dependencies {
     implementation(libs.androidx.media3.ui)
     // Dekoder FFmpeg (software) untuk video yang tidak didukung dekoder bawaan HP, mis. H.264 10-bit. Lisensi GPL-3.0.
     implementation(libs.androidx.nextlib.media3ext)
+    // Encoder MP3 (LAME). Pustaka lama ini membawa com.android.support yang bentrok dengan AndroidX.
+    implementation("com.github.naman14:TAndroidLame:1.1") {
+        exclude(group = "com.android.support")
+    }
 
     implementation(libs.androidx.datastore.preferences)
 }

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material.icons.rounded.Audiotrack
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.VolumeOff
@@ -196,6 +197,7 @@ fun VideoPlayerScreen(vm: MainViewModel) {
     val muted = volumeLevel == 0f
     val inPip by vm.inPip.collectAsStateWithLifecycle()
     var audioDialog by remember { mutableStateOf(false) }
+    var mp3Sheet by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val screenshotPng by vm.screenshotPng.collectAsStateWithLifecycle()
     val toggleMute: () -> Unit = {
@@ -621,6 +623,19 @@ fun VideoPlayerScreen(vm: MainViewModel) {
         }
 
         if (audioDialog) AudioTrackDialog(controller = controller, onDismiss = { audioDialog = false })
+        if (mp3Sheet) {
+            val item = controller?.currentMediaItem
+            val src = item?.requestMetadata?.mediaUri ?: item?.localConfiguration?.uri
+            if (src != null) {
+                VideoToMp3Sheet(
+                    vm = vm,
+                    source = Mp3Source(src, com.liteplayer.app.playback.MediaItems.videoId(item) ?: -1L, ui.title, controller?.duration?.takeIf { it > 0 } ?: 0L),
+                    onDismiss = { mp3Sheet = false },
+                )
+            } else {
+                mp3Sheet = false
+            }
+        }
         if (showEq) {
             EqualizerSheet(
                 onPersist = { enabled, levels -> vm.persistEqualizer(enabled, levels) },
@@ -767,6 +782,7 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                         )
                         RoundBtn(Icons.Rounded.Audiotrack, "Jalur audio") { audioDialog = true }
                         RoundBtn(Icons.Rounded.PhotoCamera, "Screenshot", onClick = takeScreenshot)
+                        RoundBtn(Icons.Rounded.LibraryMusic, "Video to MP3") { mp3Sheet = true }
                         if (pipSupported) RoundBtn(Icons.Rounded.PictureInPictureAlt, "Picture-in-Picture", onClick = startPip)
                     }
                 }
