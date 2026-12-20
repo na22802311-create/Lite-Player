@@ -91,6 +91,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         settings.language.stateIn(viewModelScope, SharingStarted.Eagerly, "system")
     val minSongSeconds: StateFlow<Long> =
         settings.minSongSeconds.stateIn(viewModelScope, SharingStarted.Eagerly, 120L)
+    val screenshotPng: StateFlow<Boolean> =
+        settings.screenshotPng.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun setScreenshotPng(value: Boolean) {
+        viewModelScope.launch { settings.setScreenshotPng(value) }
+    }
+
+    /** true saat Activity berada dalam jendela Picture-in-Picture. */
+    val inPip = MutableStateFlow(false)
+
     val rememberVideo: StateFlow<Boolean> =
         settings.rememberVideoPosition.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val favorites: StateFlow<Set<Long>> =
