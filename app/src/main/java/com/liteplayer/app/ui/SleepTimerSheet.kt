@@ -70,6 +70,7 @@ fun SleepTimerSheet(fadeSeconds: Long, onDismiss: () -> Unit) {
                     remainingMs = state.remainingMs,
                     totalMs = state.totalMs,
                     paused = state.phase == TimerPhase.Paused,
+                    endOfItem = state.endOfItem,
                 )
             }
         }
@@ -128,6 +129,15 @@ private fun TimerSetup(fadeSeconds: Long, onStarted: () -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        FilterChip(
+            selected = false,
+            onClick = {
+                SleepTimer.startAfterCurrent()
+                onStarted()
+            },
+            label = { Text("Berhenti setelah lagu/video ini selesai") },
+            modifier = Modifier.fillMaxWidth(),
+        )
         Button(
             onClick = {
                 SleepTimer.start(minutes.coerceIn(1, 720) * 60_000L)
@@ -142,7 +152,7 @@ private fun TimerSetup(fadeSeconds: Long, onStarted: () -> Unit) {
 }
 
 @Composable
-private fun TimerRunning(remainingMs: Long, totalMs: Long, paused: Boolean) {
+private fun TimerRunning(remainingMs: Long, totalMs: Long, paused: Boolean, endOfItem: Boolean = false) {
     val target = if (totalMs > 0) remainingMs.toFloat() / totalMs.toFloat() else 0f
     val progress by animateFloatAsState(target.coerceIn(0f, 1f), label = "timerProgress")
     Column(
@@ -157,7 +167,7 @@ private fun TimerRunning(remainingMs: Long, totalMs: Long, paused: Boolean) {
             color = if (paused) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            text = if (paused) "Dijeda" else "Berjalan",
+            text = if (endOfItem) "Berhenti setelah media ini selesai" else if (paused) "Dijeda" else "Berjalan",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
@@ -169,7 +179,9 @@ private fun TimerRunning(remainingMs: Long, totalMs: Long, paused: Boolean) {
                 .padding(top = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (paused) {
+            if (endOfItem) {
+                // Mode "setelah selesai" tidak bisa dijeda: hanya dibatalkan.
+            } else if (paused) {
                 FilledTonalButton(onClick = { SleepTimer.resume() }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                     Text("Lanjutkan", modifier = Modifier.padding(start = 6.dp))
