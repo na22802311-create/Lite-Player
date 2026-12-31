@@ -56,6 +56,9 @@ fun SettingsScreen(vm: MainViewModel, onOpenSleepTimer: () -> Unit, onOpenEquali
     val language by vm.language.collectAsStateWithLifecycle()
     val rememberPos by vm.rememberVideo.collectAsStateWithLifecycle()
     val screenshotPng by vm.screenshotPng.collectAsStateWithLifecycle()
+    val pipEnabled by vm.pipEnabled.collectAsStateWithLifecycle()
+    val thumbPreview by vm.thumbPreview.collectAsStateWithLifecycle()
+    var confirmReset by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
 
     Column(
@@ -105,6 +108,16 @@ fun SettingsScreen(vm: MainViewModel, onOpenSleepTimer: () -> Unit, onOpenEquali
                 }
                 Switch(checked = rememberPos, onCheckedChange = { vm.setRememberVideo(it) })
             }
+            SwitchRow(
+                "Picture-in-Picture otomatis",
+                "Masuk PiP saat menekan Home ketika video diputar",
+                pipEnabled,
+            ) { vm.setPipEnabled(it) }
+            SwitchRow(
+                "Preview thumbnail timeline",
+                "Tampilkan cuplikan saat menggeser bilah posisi",
+                thumbPreview,
+            ) { vm.setThumbPreview(it) }
             Label("Format screenshot video")
             SegRow(listOf(true to "PNG", false to "JPEG"), screenshotPng) { vm.setScreenshotPng(it) }
             Text(
@@ -126,7 +139,29 @@ fun SettingsScreen(vm: MainViewModel, onOpenSleepTimer: () -> Unit, onOpenEquali
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             UpdateSection()
+            Text(
+                "Atur ulang pengaturan",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { confirmReset = true }
+                    .padding(vertical = 8.dp),
+            )
         }
+    }
+
+    if (confirmReset) {
+        ConfirmDialog(
+            title = "Atur ulang pengaturan?",
+            message = "Tema, bahasa, equalizer, dan opsi lain kembali ke bawaan. Playlist, favorit, dan posisi video tidak dihapus.",
+            confirmLabel = "Atur ulang",
+            onConfirm = {
+                vm.resetPreferences()
+                confirmReset = false
+            },
+            onDismiss = { confirmReset = false },
+        )
     }
 
     if (confirmClear) {
@@ -164,6 +199,17 @@ private fun Group(title: String, content: @Composable androidx.compose.foundatio
                 content = content,
             )
         }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 

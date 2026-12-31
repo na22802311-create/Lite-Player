@@ -1,6 +1,8 @@
 package com.liteplayer.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +41,7 @@ fun EqualizerSheet(onPersist: (enabled: Boolean, levels: List<Int>) -> Unit, onD
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(androidx.compose.foundation.rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
@@ -60,6 +63,26 @@ fun EqualizerSheet(onPersist: (enabled: Boolean, levels: List<Int>) -> Unit, onD
                 ) {
                     Text("Equalizer", style = MaterialTheme.typography.titleLarge)
                     Switch(checked = enabled, onCheckedChange = { EqualizerManager.setEnabled(it) })
+                }
+                // Preset: Normal selalu ada (semua band 0); lainnya dari preset bawaan perangkat.
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    androidx.compose.material3.FilterChip(
+                        selected = false,
+                        enabled = enabled,
+                        onClick = { EqualizerManager.reset() },
+                        label = { Text("Normal") },
+                    )
+                    eq.presets.filter { !it.second.equals("normal", ignoreCase = true) }.forEach { (idx, name) ->
+                        androidx.compose.material3.FilterChip(
+                            selected = false,
+                            enabled = enabled,
+                            onClick = { EqualizerManager.usePreset(idx) },
+                            label = { Text(name) },
+                        )
+                    }
                 }
                 for (band in 0 until eq.bandCount) {
                     val level = levels.getOrNull(band) ?: 0
@@ -90,6 +113,18 @@ fun EqualizerSheet(onPersist: (enabled: Boolean, levels: List<Int>) -> Unit, onD
                         )
                     }
                 }
+                val bass by EqualizerManager.bass.collectAsStateWithLifecycle()
+                val virt by EqualizerManager.virt.collectAsStateWithLifecycle()
+                if (eq.bassSupported) EffectSlider("Bass Boost", bass) { EqualizerManager.setBass(it) }
+                if (eq.virtualizerSupported) EffectSlider("Virtualizer", virt) { EqualizerManager.setVirtualizer(it) }
+                if (!eq.bassSupported || !eq.virtualizerSupported) {
+                    Text(
+                        "Sebagian efek (Bass Boost / Virtualizer) tidak didukung perangkat ini.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
                 TextButton(
                     onClick = { EqualizerManager.reset() },
                     enabled = enabled,
@@ -99,5 +134,19 @@ fun EqualizerSheet(onPersist: (enabled: Boolean, levels: List<Int>) -> Unit, onD
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EffectSlider(label: String, value: Int, onChange: (Int) -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 12.dp),
+        )
+        Slider(value = value.toFloat(), onValueChange = { onChange(it.toInt()) }, valueRange = 0f..1000f, modifier = Modifier.weight(1f))
+        Text("${value / 10}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
     }
 }

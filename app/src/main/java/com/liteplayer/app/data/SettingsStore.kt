@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -39,6 +40,10 @@ class SettingsStore(private val context: Context) {
         val PLAYLISTS = stringPreferencesKey("playlists_json")
         val EQ_ENABLED = booleanPreferencesKey("eq_enabled")
         val EQ_LEVELS = stringPreferencesKey("eq_levels")
+        val EQ_BASS = intPreferencesKey("eq_bass")
+        val EQ_VIRT = intPreferencesKey("eq_virt")
+        val PIP_ENABLED = booleanPreferencesKey("pip_enabled")
+        val THUMB_PREVIEW = booleanPreferencesKey("thumb_preview")
         const val VIDEO_POS_PREFIX = "vpos_"
     }
 
@@ -202,6 +207,28 @@ class SettingsStore(private val context: Context) {
 
     val eqEnabled: Flow<Boolean> = ds.data.map { it[EQ_ENABLED] ?: false }
     suspend fun setEqEnabled(value: Boolean) = ds.edit { it[EQ_ENABLED] = value }
+
+    val eqBass: Flow<Int> = ds.data.map { it[EQ_BASS] ?: 0 }
+    val eqVirt: Flow<Int> = ds.data.map { it[EQ_VIRT] ?: 0 }
+    suspend fun setEqEffects(bass: Int, virt: Int) = ds.edit {
+        it[EQ_BASS] = bass
+        it[EQ_VIRT] = virt
+    }
+
+    val pipEnabled: Flow<Boolean> = ds.data.map { it[PIP_ENABLED] ?: true }
+    suspend fun setPipEnabled(value: Boolean) = ds.edit { it[PIP_ENABLED] = value }
+
+    val thumbPreview: Flow<Boolean> = ds.data.map { it[THUMB_PREVIEW] ?: true }
+    suspend fun setThumbPreview(value: Boolean) = ds.edit { it[THUMB_PREVIEW] = value }
+
+    /** Atur ulang pengaturan ke bawaan. Playlist, favorit, folder tersembunyi, dan posisi video tidak disentuh. */
+    suspend fun resetPreferences() = ds.edit {
+        listOf(THEME, LANGUAGE, EQ_LEVELS).forEach { k -> it.remove(k) }
+        listOf(FADE_SECONDS, MIN_SONG_SECONDS).forEach { k -> it.remove(k) }
+        listOf(REMEMBER_VIDEO, SCREENSHOT_PNG, EQ_ENABLED, PIP_ENABLED, THUMB_PREVIEW).forEach { k -> it.remove(k) }
+        it.remove(EQ_BASS)
+        it.remove(EQ_VIRT)
+    }
 
     /** Level per band (milibel) dipisahkan koma. */
     val eqLevels: Flow<List<Int>> = ds.data.map { prefs ->

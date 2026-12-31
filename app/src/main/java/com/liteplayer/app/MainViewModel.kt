@@ -628,7 +628,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             settings.setEqEnabled(enabled)
             settings.setEqLevels(levels)
+            settings.setEqEffects(
+                com.liteplayer.app.playback.EqualizerManager.bass.value,
+                com.liteplayer.app.playback.EqualizerManager.virt.value,
+            )
         }
+    }
+
+    val pipEnabled: StateFlow<Boolean> =
+        settings.pipEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun setPipEnabled(value: Boolean) {
+        viewModelScope.launch { settings.setPipEnabled(value) }
+    }
+
+    val thumbPreview: StateFlow<Boolean> =
+        settings.thumbPreview.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun setThumbPreview(value: Boolean) {
+        viewModelScope.launch { settings.setThumbPreview(value) }
+    }
+
+    fun resetPreferences() {
+        viewModelScope.launch { settings.resetPreferences() }
     }
 
     override fun onCleared() {

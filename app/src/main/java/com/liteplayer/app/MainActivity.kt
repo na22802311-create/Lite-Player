@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
         super.onUserLeaveHint()
         // Tekan Home saat video berjalan → masuk Picture-in-Picture.
         val ui = vm.player.value
-        if (ui.isVideo && ui.isPlaying && !inPipNow()) {
+        if (vm.pipEnabled.value && ui.isVideo && ui.isPlaying && !inPipNow()) {
             val size = vm.controller.value?.videoSize
             enterPip(this, pipParams(this, true, size?.width ?: 0, size?.height ?: 0))
         }

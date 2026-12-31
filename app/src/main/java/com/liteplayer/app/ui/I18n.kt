@@ -125,6 +125,19 @@ private val EnglishPatterns: List<Pair<Regex, String>> = listOf(
 )
 
 private val EnglishExact: Map<String, String> = mapOf(
+    // Tahap 1 pembaruan besar
+    "Picture-in-Picture otomatis" to "Automatic Picture-in-Picture",
+    "Masuk PiP saat menekan Home ketika video diputar" to "Enter PiP when you press Home while a video is playing",
+    "Preview thumbnail timeline" to "Timeline thumbnail preview",
+    "Tampilkan cuplikan saat menggeser bilah posisi" to "Show a preview while dragging the seek bar",
+    "Atur ulang pengaturan" to "Reset settings",
+    "Atur ulang pengaturan?" to "Reset settings?",
+    "Tema, bahasa, equalizer, dan opsi lain kembali ke bawaan. Playlist, favorit, dan posisi video tidak dihapus." to "Theme, language, equalizer and other options return to defaults. Playlists, favorites and video positions are kept.",
+    "Tentukan titik A lebih dulu" to "Set point A first",
+    "Berhenti setelah lagu/video ini selesai" to "Stop after this song/video ends",
+    "Berhenti setelah media ini selesai" to "Stops after this media ends",
+    "Sebagian efek (Bass Boost / Virtualizer) tidak didukung perangkat ini." to "Some effects (Bass Boost / Virtualizer) are not supported on this device.",
+    "Reset" to "Reset",
     // Video to MP3
     "Bagikan" to "Share",
     "Buka folder" to "Open folder",

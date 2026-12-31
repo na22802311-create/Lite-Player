@@ -18,6 +18,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.rounded.AspectRatio
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material.icons.rounded.Audiotrack
@@ -198,6 +203,24 @@ fun VideoPlayerScreen(vm: MainViewModel) {
     val inPip by vm.inPip.collectAsStateWithLifecycle()
     var audioDialog by remember { mutableStateOf(false) }
     var mp3Sheet by remember { mutableStateOf(false) }
+    // A-B Repeat: ulang bagian A..B. Reset otomatis saat berpindah video.
+    var abA by remember { mutableStateOf<Long?>(null) }
+    var abB by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(ui.title) {
+        abA = null
+        abB = null
+    }
+    LaunchedEffect(abA, abB, controller) {
+        val a = abA ?: return@LaunchedEffect
+        val b = abB ?: return@LaunchedEffect
+        val c = controller ?: return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(150)
+            // Hanya melompat bila posisi baru saja melewati B; seek manual ke luar rentang tidak dibajak.
+            if (c.isPlaying && c.currentPosition in b..(b + 1500)) c.seekTo(a)
+        }
+    }
+    val thumbPreview by vm.thumbPreview.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val screenshotPng by vm.screenshotPng.collectAsStateWithLifecycle()
     val toggleMute: () -> Unit = {
@@ -849,8 +872,35 @@ fun VideoPlayerScreen(vm: MainViewModel) {
                         }) {
                             Icon(Icons.Rounded.Lock, contentDescription = tr("Kunci layar"), tint = Color.White)
                         }
+                        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                        val sPointA = tr("Tentukan titik A lebih dulu")
+                        AbChip(abA?.let { "A ${formatDuration(it)}" } ?: "A", abA != null) {
+                            val pos = controller?.currentPosition ?: 0L
+                            abA = pos
+                            if ((abB ?: 0L) <= pos) abB = null
+                        }
+                        AbChip(abB?.let { "B ${formatDuration(it)}" } ?: "B", abB != null) {
+                            val pos = controller?.currentPosition ?: 0L
+                            val a = abA
+                            if (a != null && pos > a) abB = pos else toast(sPointA)
+                        }
+                        if (abA != null || abB != null) {
+                            AbChip("Reset", false) {
+                                abA = null
+                                abB = null
+                            }
+                        }
                     }
-                    VideoSeekBar(vm = vm, controller = controller, onSeeking = { seeking = it })
+                    val curItem = controller?.currentMediaItem
+                    val previewSrc = if (thumbPreview) curItem?.requestMetadata?.mediaUri ?: curItem?.localConfiguration?.uri else null
+                    VideoSeekBar(
+                        vm = vm,
+                        controller = controller,
+                        onSeeking = { seeking = it },
+                        previewUri = previewSrc,
+                        markA = abA,
+                        markB = abB,
+                    )
                 }
             }
         }
@@ -864,6 +914,9 @@ private fun VideoSeekBar(
     vm: MainViewModel,
     controller: androidx.media3.session.MediaController?,
     onSeeking: (Boolean) -> Unit,
+    previewUri: android.net.Uri? = null,
+    markA: Long? = null,
+    markB: Long? = null,
 ) {
     val position by rememberPlaybackPosition(controller, active = true)
     var seeking by remember { mutableStateOf(false) }
@@ -872,36 +925,106 @@ private fun VideoSeekBar(
     val shown = if (seeking) seekValue.toLong() else position.first
     val max = duration.coerceAtLeast(1L).toFloat()
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(formatDuration(shown), color = Color.White, style = MaterialTheme.typography.labelMedium)
-        Slider(
-            value = shown.toFloat().coerceIn(0f, max),
-            onValueChange = {
-                if (!seeking) {
-                    seeking = true
-                    onSeeking(true)
-                }
-                seekValue = it
-            },
-            onValueChangeFinished = {
-                vm.seekTo(seekValue.toLong())
-                seeking = false
-                onSeeking(false)
-            },
-            valueRange = 0f..max,
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 8.dp),
-            colors = SliderDefaults.colors(thumbColor = Color.White),
-            track = { st ->
-                val frac = ((st.value - st.valueRange.start) / (st.valueRange.endInclusive - st.valueRange.start)).coerceIn(0f, 1f)
-                Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f))) {
-                    Box(Modifier.fillMaxWidth(frac).height(5.dp).background(BrandGradient))
-                }
-            },
-        )
-        Text(formatDuration(duration), color = Color.White, style = MaterialTheme.typography.labelMedium)
+    val context = LocalContext.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val preview = remember(previewUri) { previewUri?.let { FramePreview(context, it) } }
+    DisposableEffect(preview) { onDispose { preview?.release() } }
+    var frame by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(seeking, preview) {
+        if (!seeking || preview == null) {
+            frame = null
+            return@LaunchedEffect
+        }
+        androidx.compose.runtime.snapshotFlow { seekValue.toLong() }.collectLatest { pos ->
+            kotlinx.coroutines.delay(60)
+            preview.frameAt(pos)?.let { frame = it }
+        }
     }
+    var rowW by remember { mutableIntStateOf(0) }
+    var sliderX by remember { mutableIntStateOf(0) }
+    var sliderW by remember { mutableIntStateOf(0) }
+
+    Column(modifier = Modifier.onGloballyPositioned { rowW = it.size.width }) {
+        val f = frame
+        if (seeking && f != null) {
+            val wPx = with(density) { 160.dp.toPx() }
+            val frac = (seekValue / max).coerceIn(0f, 1f)
+            val x = (sliderX + sliderW * frac - wPx / 2).coerceIn(0f, (rowW - wPx).coerceAtLeast(0f))
+            Column(
+                modifier = Modifier
+                    .offset { androidx.compose.ui.unit.IntOffset(x.toInt(), 0) }
+                    .width(160.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                androidx.compose.foundation.Image(
+                    bitmap = f.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.size(width = 160.dp, height = 90.dp).clip(RoundedCornerShape(10.dp)),
+                )
+                Text(formatDuration(seekValue.toLong()), color = Color.White, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(formatDuration(shown), color = Color.White, style = MaterialTheme.typography.labelMedium)
+            Slider(
+                value = shown.toFloat().coerceIn(0f, max),
+                onValueChange = {
+                    if (!seeking) {
+                        seeking = true
+                        onSeeking(true)
+                    }
+                    seekValue = it
+                },
+                onValueChangeFinished = {
+                    vm.seekTo(seekValue.toLong())
+                    seeking = false
+                    onSeeking(false)
+                },
+                valueRange = 0f..max,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 8.dp)
+                    .onGloballyPositioned {
+                        sliderX = it.positionInParent().x.toInt()
+                        sliderW = it.size.width
+                    },
+                colors = SliderDefaults.colors(thumbColor = Color.White),
+                track = { st ->
+                    val frac = ((st.value - st.valueRange.start) / (st.valueRange.endInclusive - st.valueRange.start)).coerceIn(0f, 1f)
+                    Box(Modifier.fillMaxWidth().height(14.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f))) {
+                            Box(Modifier.fillMaxWidth(frac).height(5.dp).background(BrandGradient))
+                        }
+                        // Penanda titik A dan B (A-B Repeat).
+                        listOfNotNull(markA, markB).forEach { m ->
+                            Box(Modifier.fillMaxWidth((m / max).coerceIn(0f, 1f)).height(14.dp)) {
+                                Box(Modifier.align(Alignment.CenterEnd).width(3.dp).height(14.dp).background(Color(0xFFFFC857)))
+                            }
+                        }
+                    }
+                },
+            )
+            Text(formatDuration(duration), color = Color.White, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+/** Tombol kecil bentuk pil untuk A-B Repeat. */
+@Composable
+private fun AbChip(label: String, active: Boolean, onClick: () -> Unit) {
+    Text(
+        text = label,
+        color = Color.White,
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = 1,
+        modifier = Modifier
+            .padding(start = 6.dp)
+            .clip(RoundedCornerShape(50))
+            .background(if (active) Color(0xFF2563EB) else Color(0x99101828))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+    )
 }
 
 /** Tombol aksi cepat bulat di bawah judul. */

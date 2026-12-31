@@ -19,6 +19,8 @@ data class SleepTimerState(
     val phase: TimerPhase = TimerPhase.Idle,
     val remainingMs: Long = 0L,
     val totalMs: Long = 0L,
+    /** true = berhenti setelah lagu/video saat ini selesai (tanpa hitung mundur waktu tetap). */
+    val endOfItem: Boolean = false,
 )
 
 /**
@@ -38,6 +40,44 @@ object SleepTimer {
     private var player: Player? = null
     private var fadeMs: Long = 10_000L
     private var deadline: Long = 0L
+    private var fadeApplied = false
+
+    private val endListener = object : Player.Listener {
+        override fun onPlaybackStateChanged(state: Int) {
+            if (state == Player.STATE_ENDED) finishEndOfItem()
+        }
+
+        override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+            // Item berikutnya (atau ulang) dimulai: berarti item sebelumnya sudah selesai.
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
+                finishEndOfItem()
+            }
+        }
+    }
+
+    private fun finishEndOfItem() {
+        if (!_state.value.endOfItem) return
+        stopLoop(restoreVolume = true)
+        player?.removeListener(endListener)
+        player?.pause()
+        _state.value = SleepTimerState()
+    }
+
+    /** Berhenti setelah item yang sedang diputar selesai. */
+    fun startAfterCurrent() {
+        val p = player ?: return
+        stopLoop(restoreVolume = true)
+        val total = p.duration.takeIf { it > 0 } ?: 0L
+        _state.value = SleepTimerState(TimerPhase.Running, (total - p.currentPosition).coerceAtLeast(0L), total, endOfItem = true)
+        p.addListener(endListener)
+        job = scope.launch {
+            while (true) {
+                val d = p.duration.takeIf { it > 0 } ?: 0L
+                _state.update { it.copy(remainingMs = (d - p.currentPosition).coerceAtLeast(0L), totalMs = d) }
+                delay(1000L)
+            }
+        }
+    }
 
     fun attach(player: Player) {
         this.player = player
@@ -53,6 +93,7 @@ object SleepTimer {
 
     fun start(durationMs: Long) {
         if (durationMs <= 0L) return
+        player?.removeListener(endListener)
         stopLoop(restoreVolume = true)
         _state.value = SleepTimerState(TimerPhase.Running, durationMs, durationMs)
         runLoop(durationMs)
@@ -74,6 +115,7 @@ object SleepTimer {
     }
 
     fun cancel() {
+        player?.removeListener(endListener)
         stopLoop(restoreVolume = true)
         _state.value = SleepTimerState()
     }
@@ -102,8 +144,11 @@ object SleepTimer {
         val isVideo = p.currentMediaItem?.mediaMetadata?.extras?.getBoolean(MediaItems.KEY_IS_VIDEO, false) ?: false
         if (fadeMs > 0L && !isVideo && leftMs < fadeMs) {
             p.volume = (leftMs.toFloat() / fadeMs.toFloat()).coerceIn(0f, 1f)
-        } else if (p.volume != 1f) {
+            fadeApplied = true
+        } else if (fadeApplied) {
+            // Hanya kembalikan volume jika memang pernah diubah oleh fade; jangan membatalkan mute pengguna.
             p.volume = 1f
+            fadeApplied = false
         }
     }
 
@@ -111,14 +156,16 @@ object SleepTimer {
         job = null
         player?.let {
             it.pause()
-            it.volume = 1f
+            if (fadeApplied) it.volume = 1f
         }
+        fadeApplied = false
         _state.value = SleepTimerState()
     }
 
     private fun stopLoop(restoreVolume: Boolean) {
         job?.cancel()
         job = null
-        if (restoreVolume) player?.volume = 1f
+        if (restoreVolume && fadeApplied) player?.volume = 1f
+        fadeApplied = false
     }
 }

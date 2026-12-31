@@ -123,7 +123,7 @@ class PlaybackService : MediaSessionService() {
         scope.launch {
             val enabled = settings.eqEnabled.first()
             val levels = settings.eqLevels.first()
-            EqualizerManager.attach(audioSessionId, enabled, levels)
+            EqualizerManager.attach(audioSessionId, enabled, levels, settings.eqBass.first(), settings.eqVirt.first())
         }
     }
 
