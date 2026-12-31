@@ -998,7 +998,8 @@ private fun VideoSeekBar(
                         }
                         // Penanda titik A dan B (A-B Repeat).
                         listOfNotNull(markA, markB).forEach { m ->
-                            Box(Modifier.fillMaxWidth((m / max).coerceIn(0f, 1f)).height(14.dp)) {
+                            // CenterStart: tanpa ini Box lebar-pecahan ikut terpusat sehingga penanda bergeser ke kanan.
+                            Box(Modifier.align(Alignment.CenterStart).fillMaxWidth((m / max).coerceIn(0f, 1f)).height(14.dp)) {
                                 Box(Modifier.align(Alignment.CenterEnd).width(3.dp).height(14.dp).background(Color(0xFFFFC857)))
                             }
                         }
